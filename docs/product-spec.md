@@ -42,6 +42,7 @@ Keep checklist. Reusable **templates** (for example "Toiletries", "Beach",
 | **Archived list** | A list moved out of the main screen. It can be restored or deleted. |
 | **Template** | A reusable, ordered set of items with no checked state. Templates have a user-defined order. |
 | **Template order** | The user-defined order of templates on the Templates screen. |
+| **To-do** | An item that is something to do before leaving, not something to pack (§4.7). Items that are not to-dos are **packing items**. |
 
 ---
 
@@ -219,6 +220,27 @@ Items can carry a quantity ("Socks ×4"). In a template, a quantity is a **rule*
 | Q-13 | Seeded templates (T-9): "Change of clothes" in Essentials is **1 per day, max 7**, so new users see the feature. Existing installs keep their templates as they are. |
 | Q-14 | An item is checked as a whole: there is no "2 of 4 packed" state for one item. |
 
+### 4.7 To-do items
+
+An item is either a **packing item** (the default) or a **to-do**: something to do before leaving,
+such as "Renew passport" or "Water the plants". To-dos come first, in lists and in templates.
+
+| ID | Requirement |
+|---|---|
+| TD-1 | Every list and template item has a **type**: packing item (default) or to-do. Existing items, and items added with "Add item", are packing items. |
+| TD-2 | In the list and template editors, to-dos MUST appear **before** packing items, in a **"To do"** section with a heading. The section, and the "Pack" heading over packing items, are shown only when there is at least one to-do (D-9). |
+| TD-3 | The To do section MUST have an **"Add to-do"** row, and the overflow menu MUST offer **"Add to-do"**, which adds an empty to-do at the end of the unchecked to-dos and focuses it (like E-10). |
+| TD-4 | The focused item MUST offer **"Make to-do"** / **"Make packing item"** through an item menu (⋮) and as TalkBack actions. This is an undoable step (E-52). |
+| TD-5 | Enter, splitting and multi-line paste (E-11, E-12) create items of the **same type** as the item they start in. |
+| TD-6 | Drag and the TalkBack move actions (E-30 – E-33, T-2) reorder only **within** a section. "Move to top" in the packing section means the top of the packing items. |
+| TD-7 | Checked to-dos go to the checked section, above checked packing items, and return to their place among the to-dos when unchecked (E-3). **Uncheck all** (E-40) unchecks both types. |
+| TD-8 | To-dos have **no quantity** (D-12). |
+| TD-9 | **Creating a list** (N-6): items are ordered by **type** (to-dos first), then **template order**, then each template's own order. Duplicates are merged per type (D-14); the first occurrence keeps its text and position within its type. |
+| TD-10 | The New list sheet summary (N-4) counts both types: "12 items and 2 to-dos from 2 templates". |
+| TD-11 | List cards: progress and the Packed state count packing items only; open to-dos show as "*k* to-dos left" (D-13). |
+| TD-12 | Types are kept by Duplicate (E-45, A-5), Save as template (E-42), Undo/Redo, and restore after delete (E-50). Archived lists show both sections read-only (A-2). |
+| TD-13 | TalkBack announces the section headings. Rows read as today: the heading says which section the user is in. |
+
 ---
 
 ## 5. Content rules and limits
@@ -274,6 +296,10 @@ Items can carry a quantity ("Socks ×4"). In a template, a quantity is a **rule*
 10. **Merged quantities.** Essentials has "Socks: 1 per day, max 7" and Beach has "socks ×5". A 2-day trip from both gives one "Socks ×5" item, in Essentials' position and spelling.
 11. **Quantities are copies.** After creating that list, the user changes the template to "Socks ×9". The list still shows ×5.
 12. **Editing dates.** The user changes the list's dates to Fri 11 – Fri 18 Jun. The dates line shows "7 days" and every quantity is unchanged. Undo restores the old dates.
+13. **Type first, then template order.** Templates in order: Essentials = [Phone, *to-do* Charge power bank], International = [Passport, *to-do* Check passport expiry]. A list from International and Essentials shows To do: [Charge power bank, Check passport expiry], then Pack: [Phone, Passport].
+14. **Converting.** In that list the user makes "Passport" a to-do. It appears last in the To do section. Undo puts it back exactly where it was, after "Phone".
+15. **Checking a to-do.** The user checks "Check passport expiry". It moves to the checked section. The card still says "0 of 2 packed" and now "1 to-do left".
+16. **Merge per type.** Two templates both have the to-do "Book taxi", and one has the packing item "Book taxi". The new list has one "Book taxi" to-do and one "Book taxi" packing item.
 
 ## 9. Decisions and future ideas
 
@@ -289,6 +315,13 @@ Items can carry a quantity ("Socks ×4"). In a template, a quantity is a **rule*
 | D-6 | Which quantity wins when duplicates are merged? | The largest; text and position still come from the first occurrence (Q-8). |
 | D-7 | Can trip dates change after a list is created? | Yes, but they never change its items: quantities are worked out once, at creation (Q-9a). |
 | D-8 | Can an item be partly packed? | No (Q-14). |
+| D-9 | How do to-dos look in the editor? | A "To do" section above the packing items, with its own "Add to-do" row; shown only when there are to-dos, with a "Pack" heading over packing items (TD-2, TD-3). |
+| D-10 | Can a drag move an item between to-dos and packing items? | No. Changing type is an explicit action (TD-4, TD-6). |
+| D-11 | Where do checked to-dos go? | Into the one checked section, above checked packing items (TD-7). |
+| D-12 | Do to-dos have quantities? | No. Making an item a to-do drops its quantity; Undo restores it (TD-8). |
+| D-13 | How do list cards count to-dos? | Progress and "Packed" count packing items only; open to-dos show as "*k* to-dos left" (TD-11). |
+| D-14 | Is a to-do a duplicate of a packing item with the same text? | No: duplicates are merged per type (TD-9). |
+| D-15 | Seeded templates? | International gets two to-dos, "Check passport expiry" and "Tell your bank you're travelling". Existing installs are not changed (T-9). |
 
 ### 9.2 Future ideas
 

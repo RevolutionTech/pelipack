@@ -18,7 +18,7 @@ fun mergeKey(text: String): String = text.trim().replace(Whitespace, " ").lowerc
  *
  * Items are ordered by type (to-dos first), then template order, then each template's own order
  * (product spec TD-9). Each template rule becomes a number for the trip (Q-7). Duplicates are
- * merged per type (TD-D7): they keep the first occurrence's text and position (N-7) and the
+ * merged per type (D-14): they keep the first occurrence's text and position (N-7) and the
  * largest quantity among them; any quantity beats none (Q-8). To-dos never have a quantity (TD-8).
  */
 fun mergedItems(templates: List<Template>, days: Int): List<NewListItem> {

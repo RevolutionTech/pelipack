@@ -260,7 +260,7 @@ class EditorScreenTest {
     }
 
     @Test
-    fun `TD-D1 without to-dos there are no section headings`() {
+    fun `D-9 without to-dos there are no section headings`() {
         show(state)
 
         composeRule.onNodeWithText("To do").assertDoesNotExist()

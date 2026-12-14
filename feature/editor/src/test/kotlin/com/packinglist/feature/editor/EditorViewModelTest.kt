@@ -547,7 +547,7 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun `TD-D1 a list without to-dos has no To do section`() = runTest {
+    fun `D-9 a list without to-dos has no To do section`() = runTest {
         val editor = editorFor(lists.createList("Trip", listOf("A")))
 
         assertThat(editor.uiState.value.hasTodos).isFalse()

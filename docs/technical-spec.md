@@ -123,11 +123,14 @@ data class PackingList(
     val archivedAt: Instant?,
 )
 data class ListItem(val id: Long, val text: String, val isChecked: Boolean, val position: Int,
-                    val quantity: Int? = null)                 // null = no quantity (Q-1)
+                    val quantity: Int? = null,                 // null = no quantity (Q-1)
+                    val type: ItemType = ItemType.PACK)        // §4.7; to-dos have no quantity
+
+enum class ItemType { TODO, PACK }                             // declaration order = display order
 
 data class Template(val id: Long, val name: String, val position: Int, val items: List<TemplateItem>)
 data class TemplateItem(val id: Long, val text: String, val position: Int,
-                        val quantity: QuantityRule? = null)
+                        val quantity: QuantityRule? = null, val type: ItemType = ItemType.PACK)
 
 /** Product spec §4.6. Resolved into a plain number when a list is created, never stored on lists. */
 sealed interface QuantityRule {
@@ -141,7 +144,8 @@ data class TripDates(val start: LocalDate, val end: LocalDate) { val days: Int }
 
 data class ListSummary(val id: Long, val name: String, val checkedCount: Int, val totalCount: Int,
                        val previewItems: List<ItemPreview>, val updatedAt: Instant, val archivedAt: Instant?,
-                       val tripDates: TripDates?)
+                       val tripDates: TripDates?,
+                       val openTodoCount: Int)   // counts, preview and "Packed" cover packing items only (TD-11)
 ```
 
 `PackingList` also has `tripDates: TripDates?`. Quantities are limited to 1–99 (`QuantityLimits`).
@@ -169,7 +173,8 @@ list_item
   text        TEXT NOT NULL
   is_checked  INTEGER NOT NULL DEFAULT 0
   position    INTEGER NOT NULL          -- global order within the list (checked + unchecked)
-  quantity    INTEGER NULL              -- null = no quantity (v2)
+  quantity    INTEGER NULL              -- null = no quantity (v2); always null for to-dos
+  type        TEXT NOT NULL DEFAULT 'PACK'  -- 'PACK' | 'TODO' (v3)
   INDEX(list_id, position)
 
 template
@@ -187,13 +192,15 @@ template_item
   position       INTEGER NOT NULL
   quantity_kind  TEXT NULL             -- 'FIXED' | 'PER_DAY'; null = no quantity (v2)
   quantity_value INTEGER NULL          -- the fixed count, or the per-day maximum (v2)
+  type           TEXT NOT NULL DEFAULT 'PACK'  -- 'PACK' | 'TODO' (v3)
   INDEX(template_id, position)
 ```
 
 - `exportSchema = true`. Schemas are committed under `core/database/schemas/`.
 - Every schema change needs a version bump and an `AutoMigration`, or a manual `Migration` with a test (§9). **Destructive fallback is forbidden.**
-- **Version history.** 1: initial schema. 2: item quantities and trip dates, as nullable columns only (`AutoMigration(1, 2)`).
-- Quantity kinds are stored as stable strings, never enum ordinals. Values the mappers cannot read (an unknown kind, a value outside 1–99, a half-set or reversed date pair) read as "no quantity" or "no dates", so a bad row never crashes the app.
+- **Version history.** 1: initial schema. 2: item quantities and trip dates, as nullable columns only (`AutoMigration(1, 2)`). 3: item type, a NOT NULL column with default `'PACK'`, so every existing item becomes a packing item and no row is rewritten (`AutoMigration(2, 3)`). `MigrationTest` covers 1 → 2, 2 → 3 and 1 → 3 (an install still on 0.1.x updates straight to v3).
+- Quantity kinds and item types are stored as stable strings, never enum ordinals; an unknown type reads as `PACK`.
+- `setType(id, 'TODO')` also clears the item's quantity in the same statement (TD-8). Values the mappers cannot read (an unknown kind, a value outside 1–99, a half-set or reversed date pair) read as "no quantity" or "no dates", so a bad row never crashes the app.
 - Any write to a list or its items updates `packing_list.updated_at` in the same transaction.
 - First-launch seeding (T-9) runs through a `RoomDatabase.Callback.onCreate`, so it can only happen once.
 
@@ -266,8 +273,10 @@ items, checked and unchecked. The editor shows
 - **Insert after X** (Enter, E-11): insert directly after X in the global order and renumber. **Add item** (E-10): insert after the last unchecked item.
 - The UI applies drag moves optimistically to a local copy during the drag and calls `moveItem` once, on drop (E-34).
 - Templates use the same algorithm without the checked state. Template order (`template.position`) uses the same move-and-renumber approach.
+- **Types (§4.7).** Every result keeps **all to-dos before all packing items**: each `ItemOrdering` function takes the set of to-do IDs and ends with `normalize`, a stable partition (to-dos first, each type in its own relative order). Moves and inserts stay within the item's type; an anchor of the other type (or none) falls back to "after the last unchecked item of this type", or the start of the type's region. `changeType` removes the item and puts it after the last to-do (→ to-do) or before the first packing item (→ packing item); the repository writes the type and the order in one transaction. Undo of a type change restores the type, then the full previous order with `setOrder`, then any dropped quantity.
+- The editor shows unchecked to-dos, unchecked packing items and checked items (to-dos first) as three slices of the same global order, and passes only the dragged item's own section to the drag logic, so a drag can't cross sections (TD-6).
 
-Unit tests MUST cover: move to top, move to bottom, move across interleaved checked items, check → move others → uncheck (product spec scenario 2), and uncheck-all restoring the original order.
+Unit tests MUST cover: move to top, move to bottom, move across interleaved checked items, check → move others → uncheck (product spec scenario 2), uncheck-all restoring the original order, and that every operation (moves to every target, type changes) keeps to-dos first.
 
 ### 6.2 Create list from templates (N-6 – N-10)
 
@@ -297,6 +306,11 @@ With quantities (§4.6), the use case also takes optional `TripDates`, and
 template rule is resolved for the trip (Q-7), and duplicates keep the first
 text and position and the largest quantity (Q-8). The list stores the dates
 and plain numbers only, so later template edits never change it.
+
+With to-dos (§4.7), `mergedItems` runs once per `ItemType` in declaration order (to-dos first), each
+time over all selected templates in template order, so the result is ordered by type, then template
+order, then item order (TD-9). Duplicates are merged **per type**; to-dos never get a quantity. The New
+list sheet counts packing items and to-dos from the same result (TD-10).
 
 The order comes from template order, never from selection order. Item text is
 copied, not referenced (T-6). The merge rule (N-7) lives only in `mergeKey`, and
@@ -418,3 +432,4 @@ Record significant decisions in `docs/adr/` using the short Nygard format
 - ADR-0003: Shared editor module for lists and templates.
 - ADR-0004: Local-only storage with no network permission in v1.
 - ADR-0005: Quantity rules are resolved when a list is created, not stored on lists.
+- ADR-0006: Item type as a column, with to-dos first in the one global order.

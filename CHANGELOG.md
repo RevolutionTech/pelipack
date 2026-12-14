@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+### Added
+- To-do items: things to do before leaving, such as "Check passport expiry". They come first, in a "To do" section of lists and templates, with their own "Add to-do" row; the overflow menu also has "Add to-do".
+- The focused item's menu (⋮), and TalkBack, can make an item a to-do or a packing item. Undo puts it back where it was, with its quantity.
+- New lists put to-dos first, then follow template order. A to-do and a packing item with the same text are not merged.
+- The New list summary counts both: "15 items and 2 to-dos from 2 templates". List cards show "2 to-dos left"; packing progress counts packing items only.
+- New installs: the International template starts with two to-dos.
+
+### Changed
+- Database version 3. Updating keeps all lists and templates; every existing item is a packing item.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

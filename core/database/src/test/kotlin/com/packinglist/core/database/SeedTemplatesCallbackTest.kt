@@ -60,7 +60,7 @@ class SeedTemplatesCallbackTest {
     }
 
     @Test
-    fun `TD-D8 International starts with two to-dos, other templates have none`() = runTest {
+    fun `D-15 International starts with two to-dos, other templates have none`() = runTest {
         val templates = database.templateDao().getAll().sortedBy { it.template.position }
 
         val international = templates.last().items.sortedBy { it.position }

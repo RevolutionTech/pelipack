@@ -63,7 +63,7 @@ internal class SeedTemplatesCallback(private val resources: Resources, private v
 
     /**
      * A seeded template; [perDayMax] gives each item's per-day maximum, 0 for no quantity (Q-13), and
-     * [todos] its to-dos (TD-D8).
+     * [todos] its to-dos (D-15).
      */
     private data class SeedTemplate(val name: Int, val items: Int, val perDayMax: Int? = null, val todos: Int? = null)
 

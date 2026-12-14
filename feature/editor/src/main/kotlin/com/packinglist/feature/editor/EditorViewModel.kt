@@ -330,7 +330,7 @@ class EditorViewModel @Inject constructor(
         val order = (dragOrder.value ?: uncheckedIds()).toMutableList()
         val fromIndex = order.indexOf(from)
         val toIndex = order.indexOf(to)
-        // A drag stays within its section (TD-6, TD-D3).
+        // A drag stays within its section (TD-6, D-10).
         if (fromIndex < 0 || toIndex < 0 || typeOf(from) != typeOf(to)) return
         if (draggingId == null) {
             closeOpenEdit()

@@ -42,7 +42,7 @@ internal fun ChecklistStore.tripDatesStep(before: TripDates?, after: TripDates?)
 
 /**
  * Undo puts the type back, then the whole previous order (so the item returns exactly where it
- * was) and the quantity a to-do dropped (product spec TD-4, TD-D5).
+ * was) and the quantity a to-do dropped (product spec TD-4, D-12).
  */
 internal fun ChecklistStore.typeStep(previousOrder: List<Long>, item: ChecklistItem, after: ItemType): UndoStep =
     undoStep(

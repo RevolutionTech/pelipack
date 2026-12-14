@@ -96,7 +96,7 @@ class TodosEndToEndTest : EndToEndTest() {
         composeRule.onNodeWithText("7 items and 3 to-dos from 2 templates").assertIsDisplayed()
         robot.tapButton("Create")
 
-        // To-dos first, then template order; a "Passport" to-do is not a duplicate of the packing item (TD-D7).
+        // To-dos first, then template order; a "Passport" to-do is not a duplicate of the packing item (D-14).
         robot.waitFor(isHeading() and hasText("International + Errands"))
         robot.eventuallyTodos("Check passport expiry", "Tell your bank you're travelling", "Passport")
         val packing = listOf(

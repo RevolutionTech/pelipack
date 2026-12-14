@@ -30,7 +30,7 @@ data class EditorUiState(
     /** Archived lists are read-only until unarchived (product spec A-2). */
     val isReadOnly: Boolean get() = isArchived
 
-    /** The To do section and the Pack heading show only when there are to-dos (TD-D1). */
+    /** The To do section and the Pack heading show only when there are to-dos (D-9). */
     val hasTodos: Boolean get() = todoItems.isNotEmpty() || checkedItems.any { it.type == ItemType.TODO }
 
     val allItems: List<EditorItem> get() = todoItems + uncheckedItems + checkedItems
