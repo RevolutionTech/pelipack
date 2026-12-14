@@ -45,6 +45,13 @@ interface TemplateDao {
     @Query("DELETE FROM template WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("DELETE FROM template WHERE id IN (:ids)")
+    suspend fun delete(ids: Set<Long>)
+
+    /** For Replace on import (product spec S-5); items cascade. */
+    @Query("DELETE FROM template")
+    suspend fun deleteAll()
+
     @Query("SELECT * FROM template_item WHERE template_id = :templateId ORDER BY position")
     suspend fun getItems(templateId: Long): List<TemplateItemEntity>
 

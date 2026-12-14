@@ -27,6 +27,15 @@ interface PackingListDao {
     @Query("SELECT * FROM packing_list WHERE id = :id")
     suspend fun getList(id: Long): ListWithItems?
 
+    /** Every list, active and archived, for export (product spec S-2). */
+    @Transaction
+    @Query("SELECT * FROM packing_list ORDER BY id")
+    suspend fun getAll(): List<ListWithItems>
+
+    /** For Replace on import (S-5); items cascade. */
+    @Query("DELETE FROM packing_list")
+    suspend fun deleteAll()
+
     @Insert
     suspend fun insertList(list: PackingListEntity): Long
 

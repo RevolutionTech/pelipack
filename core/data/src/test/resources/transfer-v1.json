@@ -1,0 +1,40 @@
+{
+    "format": "pelipack",
+    "formatVersion": 1,
+    "exportedAt": "2026-12-14T18:03:00Z",
+    "appVersion": "0.6.0",
+    "templates": [
+        {
+            "name": "Essentials",
+            "items": [
+                { "text": "Charge devices", "type": "todo" },
+                { "text": "Phone" },
+                { "text": "Change of clothes", "quantity": { "perDay": true, "max": 7 } },
+                { "text": "Toothbrush", "quantity": { "count": 1 } }
+            ]
+        }
+    ],
+    "lists": [
+        {
+            "name": "Lisbon",
+            "createdAt": "2026-12-01T09:00:00Z",
+            "updatedAt": "2026-12-10T21:15:00Z",
+            "tripDates": { "start": "2027-06-11", "end": "2027-06-13" },
+            "items": [
+                { "text": "Charge devices", "type": "todo" },
+                { "text": "Socks", "quantity": 2, "checked": true },
+                { "text": "Hat" }
+            ]
+        },
+        {
+            "name": "Ski week",
+            "createdAt": "2026-01-02T08:00:00Z",
+            "updatedAt": "2026-01-09T08:00:00Z",
+            "archivedAt": "2026-02-01T12:00:00Z",
+            "checkedSectionExpanded": false,
+            "items": [
+                { "text": "Gloves", "checked": true }
+            ]
+        }
+    ]
+}
