@@ -2,7 +2,9 @@ package com.packinglist.core.data.repository
 
 import com.packinglist.core.model.ListItem
 import com.packinglist.core.model.ListSummary
+import com.packinglist.core.model.NewListItem
 import com.packinglist.core.model.PackingList
+import com.packinglist.core.model.TripDates
 import kotlinx.coroutines.flow.Flow
 
 /** Packing lists and their items. Every write that touches a list bumps its updated time. */
@@ -15,7 +17,15 @@ interface PackingListRepository {
 
     suspend fun getList(id: Long): PackingList?
 
-    suspend fun createList(name: String, itemTexts: List<String>): Long
+    /** Creates a list in one transaction (product spec N-10). Blank items are skipped. */
+    suspend fun createList(name: String, items: List<NewListItem>, tripDates: TripDates?): Long
+
+    /** Creates a list of items without quantities or dates. */
+    suspend fun createList(name: String, itemTexts: List<String>): Long =
+        createList(name, itemTexts.map { NewListItem(it) }, tripDates = null)
+
+    /** Changes the list's dates. Never changes its items (product spec QD-5, Q-9a). */
+    suspend fun setTripDates(id: Long, tripDates: TripDates?)
 
     suspend fun rename(id: Long, name: String)
 
@@ -23,7 +33,7 @@ interface PackingListRepository {
 
     suspend fun delete(ids: Set<Long>)
 
-    /** Copies a list as a new active list. */
+    /** Copies a list, with its quantities and dates, as a new active list. */
     suspend fun duplicate(id: Long, uncheckAll: Boolean = true): Long
 
     suspend fun setCheckedSectionExpanded(id: Long, expanded: Boolean)
@@ -38,6 +48,9 @@ interface PackingListRepository {
 
     suspend fun setChecked(itemId: Long, checked: Boolean)
 
+    /** Sets an item's quantity, or removes it with null (product spec Q-2). */
+    suspend fun setItemQuantity(itemId: Long, quantity: Int?)
+
     suspend fun setCheckedStates(listId: Long, states: Map<Long, Boolean>)
 
     /** Moves [itemId] directly before [beforeItemId], or after the last unchecked item when null. */
@@ -48,6 +61,6 @@ interface PackingListRepository {
 
     suspend fun deleteItems(listId: Long, itemIds: Set<Long>)
 
-    /** Re-inserts deleted items with their IDs, text, checked state and positions (undo). */
+    /** Re-inserts deleted items with their IDs, text, checked state, quantity and positions (undo). */
     suspend fun restoreItems(listId: Long, items: List<ListItem>)
 }

@@ -1,5 +1,7 @@
 package com.packinglist.core.data.repository
 
+import com.packinglist.core.model.NewTemplateItem
+import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.Template
 import com.packinglist.core.model.TemplateItem
 import kotlinx.coroutines.flow.Flow
@@ -13,7 +15,11 @@ interface TemplateRepository {
     fun observeTemplate(id: Long): Flow<Template?>
 
     /** Creates a template at the end of template order. */
-    suspend fun create(name: String = "", itemTexts: List<String> = emptyList()): Long
+    suspend fun create(name: String = "", itemTexts: List<String> = emptyList()): Long =
+        createWithItems(name, itemTexts.map { NewTemplateItem(it) })
+
+    /** Creates a template at the end of template order, with item quantities. Blank items are skipped. */
+    suspend fun createWithItems(name: String, items: List<NewTemplateItem>): Long
 
     suspend fun rename(id: Long, name: String)
 
@@ -30,6 +36,9 @@ interface TemplateRepository {
     suspend fun insertItemsBefore(templateId: Long, beforeItemId: Long, texts: List<String>): List<Long>
 
     suspend fun updateItemText(itemId: Long, text: String)
+
+    /** Sets an item's quantity rule, or removes it with null (product spec Q-3). */
+    suspend fun setItemQuantity(itemId: Long, quantity: QuantityRule?)
 
     suspend fun moveItem(templateId: Long, itemId: Long, beforeItemId: Long?)
 

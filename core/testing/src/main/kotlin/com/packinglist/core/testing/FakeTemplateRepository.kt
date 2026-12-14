@@ -2,6 +2,8 @@ package com.packinglist.core.testing
 
 import com.packinglist.core.data.domain.ItemOrdering
 import com.packinglist.core.data.repository.TemplateRepository
+import com.packinglist.core.model.NewTemplateItem
+import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.Template
 import com.packinglist.core.model.TemplateItem
 import kotlinx.coroutines.flow.Flow
@@ -23,12 +25,12 @@ class FakeTemplateRepository : TemplateRepository {
 
     override fun observeTemplate(id: Long): Flow<Template?> = templates.map { all -> all.firstOrNull { it.id == id } }
 
-    override suspend fun create(name: String, itemTexts: List<String>): Long {
+    override suspend fun createWithItems(name: String, items: List<NewTemplateItem>): Long {
         val id = nextTemplateId++
-        val items = itemTexts.filter { it.isNotBlank() }.mapIndexed { index, text ->
-            TemplateItem(nextItemId++, text.trim(), index)
+        val templateItems = items.filter { it.text.isNotBlank() }.mapIndexed { index, item ->
+            TemplateItem(nextItemId++, item.text.trim(), index, item.quantity)
         }
-        templates.update { it + Template(id, name.trim(), it.size, items) }
+        templates.update { it + Template(id, name.trim(), it.size, templateItems) }
         return id
     }
 
@@ -41,7 +43,7 @@ class FakeTemplateRepository : TemplateRepository {
 
     override suspend fun duplicate(id: Long): Long {
         val source = templates.value.first { it.id == id }
-        return create(source.name, source.items.map { it.text })
+        return createWithItems(source.name, source.items.map { NewTemplateItem(it.text, it.quantity) })
     }
 
     override suspend fun delete(id: Long) = templates.update { all ->
@@ -71,6 +73,13 @@ class FakeTemplateRepository : TemplateRepository {
         val template = templates.value.firstOrNull { t -> t.items.any { it.id == itemId } } ?: return
         edit(template.id) { t ->
             t.copy(items = t.items.map { if (it.id == itemId) it.copy(text = text.trim()) else it })
+        }
+    }
+
+    override suspend fun setItemQuantity(itemId: Long, quantity: QuantityRule?) {
+        val template = templates.value.firstOrNull { t -> t.items.any { it.id == itemId } } ?: return
+        edit(template.id) { t ->
+            t.copy(items = t.items.map { if (it.id == itemId) it.copy(quantity = quantity) else it })
         }
     }
 

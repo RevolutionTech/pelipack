@@ -8,8 +8,13 @@ import com.google.common.truth.Truth.assertThat
 import com.packinglist.core.database.PackingListDatabase
 import com.packinglist.core.database.TransactionRunner
 import com.packinglist.core.model.ListItem
+import com.packinglist.core.model.NewListItem
+import com.packinglist.core.model.NewTemplateItem
+import com.packinglist.core.model.QuantityRule
+import com.packinglist.core.model.TripDates
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -152,7 +157,7 @@ class OfflinePackingListRepositoryTest {
         val summary = repository.observeActiveSummaries().first().single()
         assertThat(summary.checkedCount).isEqualTo(1)
         assertThat(summary.totalCount).isEqualTo(5)
-        assertThat(summary.previewItems).containsExactly("B", "C", "D").inOrder()
+        assertThat(summary.previewItems.map { it.text }).containsExactly("B", "C", "D").inOrder()
     }
 
     @Test
@@ -213,5 +218,99 @@ class OfflinePackingListRepositoryTest {
 
         templates.delete(a)
         assertThat(templates.getTemplates().map { it.position }).containsExactly(0, 1).inOrder()
+    }
+
+    @Test
+    fun `Q2 quantities and trip dates are stored, changed and cleared`() = runTest {
+        val dates = TripDates(LocalDate.of(2027, 6, 11), LocalDate.of(2027, 6, 13))
+        val id = repository.createList("Trip", listOf(NewListItem("Socks", 2), NewListItem("Hat")), dates)
+
+        val created = repository.getList(id)!!
+        assertThat(created.tripDates).isEqualTo(dates)
+        assertThat(created.items.map { it.quantity }).containsExactly(2, null).inOrder()
+
+        val socks = created.items.first().id
+        repository.setItemQuantity(socks, 4)
+        repository.setItemQuantity(created.items.last().id, 1)
+        assertThat(repository.getList(id)!!.items.map { it.quantity }).containsExactly(4, 1).inOrder()
+
+        repository.setItemQuantity(socks, null)
+        assertThat(repository.getList(id)!!.items.first().quantity).isNull()
+    }
+
+    @Test
+    fun `Q9a changing dates keeps every item and quantity`() = runTest {
+        val id = repository.createList(
+            "Trip",
+            listOf(NewListItem("Socks", 2)),
+            TripDates(LocalDate.of(2027, 6, 11), LocalDate.of(2027, 6, 13)),
+        )
+        val before = repository.getList(id)!!.items
+
+        val later = TripDates(LocalDate.of(2027, 6, 11), LocalDate.of(2027, 6, 18))
+        repository.setTripDates(id, later)
+        assertThat(repository.getList(id)!!.tripDates).isEqualTo(later)
+        assertThat(repository.observeActiveSummaries().first().single().tripDates).isEqualTo(later)
+        repository.setTripDates(id, null)
+
+        val after = repository.getList(id)!!
+        assertThat(after.tripDates).isNull()
+        assertThat(after.items).isEqualTo(before)
+    }
+
+    @Test
+    fun `Q10 duplicate and restore keep quantities and dates`() = runTest {
+        val dates = TripDates(LocalDate.of(2027, 6, 11), LocalDate.of(2027, 6, 13))
+        val id = repository.createList("Trip", listOf(NewListItem("Socks", 3), NewListItem("Hat")), dates)
+        val socks = repository.getList(id)!!.items.first()
+
+        val copy = repository.getList(repository.duplicate(id))!!
+        assertThat(copy.tripDates).isEqualTo(dates)
+        assertThat(copy.items.map { it.text to it.quantity }).containsExactly("Socks" to 3, "Hat" to null).inOrder()
+
+        repository.deleteItems(id, setOf(socks.id))
+        repository.restoreItems(id, listOf(socks))
+        assertThat(repository.getList(id)!!.items.first()).isEqualTo(socks)
+    }
+
+    @Test
+    fun `Q3 template quantity rules are stored, copied and restored`() = runTest {
+        val id = templates.createWithItems(
+            "Beach",
+            listOf(
+                NewTemplateItem("Socks", QuantityRule.PerDay(7)),
+                NewTemplateItem("Towel", QuantityRule.Fixed(2)),
+                NewTemplateItem("Hat"),
+            ),
+        )
+        val items = templates.getTemplates().single().items
+        assertThat(items.map { it.quantity })
+            .containsExactly(QuantityRule.PerDay(7), QuantityRule.Fixed(2), null)
+            .inOrder()
+
+        templates.setItemQuantity(items[2].id, QuantityRule.PerDay(3))
+        templates.setItemQuantity(items[0].id, null)
+        assertThat(templates.getTemplates().single().items.map { it.quantity })
+            .containsExactly(null, QuantityRule.Fixed(2), QuantityRule.PerDay(3))
+            .inOrder()
+
+        val copy = templates.duplicate(id)
+        assertThat(templates.getTemplates().first { it.id == copy }.items.map { it.quantity })
+            .containsExactly(null, QuantityRule.Fixed(2), QuantityRule.PerDay(3))
+            .inOrder()
+
+        val towel = templates.getTemplates().first { it.id == id }.items[1]
+        templates.deleteItems(id, setOf(towel.id))
+        templates.restoreItems(id, listOf(towel))
+        assertThat(templates.getTemplates().first { it.id == id }.items[1]).isEqualTo(towel)
+    }
+
+    @Test
+    fun `bad stored quantities read as no quantity`() = runTest {
+        val id = repository.createList("Trip", listOf(NewListItem("Socks")), null)
+        val itemId = repository.getList(id)!!.items.single().id
+        database.packingListDao().setQuantity(itemId, 0)
+
+        assertThat(repository.getList(id)!!.items.single().quantity).isNull()
     }
 }

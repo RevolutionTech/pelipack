@@ -2,9 +2,12 @@ package com.packinglist.core.testing
 
 import com.packinglist.core.data.domain.ItemOrdering
 import com.packinglist.core.data.repository.PackingListRepository
+import com.packinglist.core.model.ItemPreview
 import com.packinglist.core.model.ListItem
 import com.packinglist.core.model.ListSummary
+import com.packinglist.core.model.NewListItem
 import com.packinglist.core.model.PackingList
+import com.packinglist.core.model.TripDates
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,15 +44,21 @@ class FakePackingListRepository : PackingListRepository {
 
     override suspend fun getList(id: Long): PackingList? = lists.value[id]
 
-    override suspend fun createList(name: String, itemTexts: List<String>): Long {
+    override suspend fun createList(name: String, items: List<NewListItem>, tripDates: TripDates?): Long {
         val id = nextListId++
         val now = now()
-        val items =
-            itemTexts.filter { it.isNotBlank() }.mapIndexed { index, text ->
-                ListItem(nextItemId++, text.trim(), isChecked = false, position = index)
+        val listItems =
+            items.filter { it.text.isNotBlank() }.mapIndexed { index, item ->
+                ListItem(nextItemId++, item.text.trim(), isChecked = false, position = index, quantity = item.quantity)
             }
-        lists.update { it + (id to PackingList(id, name.trim(), items, true, now, now, null)) }
+        lists.update { it + (id to PackingList(id, name.trim(), listItems, true, now, now, null, tripDates)) }
         return id
+    }
+
+    override suspend fun setTripDates(id: Long, tripDates: TripDates?) = edit(id) { it.copy(tripDates = tripDates) }
+
+    override suspend fun setItemQuantity(itemId: Long, quantity: Int?) = editItem(itemId) {
+        it.copy(quantity = quantity)
     }
 
     override suspend fun rename(id: Long, name: String) = edit(id) { it.copy(name = name.trim()) }
@@ -63,7 +72,7 @@ class FakePackingListRepository : PackingListRepository {
 
     override suspend fun duplicate(id: Long, uncheckAll: Boolean): Long {
         val source = lists.value.getValue(id)
-        val newId = createList(source.name, source.items.map { it.text })
+        val newId = createList(source.name, source.items.map { NewListItem(it.text, it.quantity) }, source.tripDates)
         if (!uncheckAll) {
             val states = items(newId).zip(source.items).associate { (new, old) -> new.id to old.isChecked }
             setCheckedStates(newId, states)
@@ -154,7 +163,8 @@ private fun PackingList.toSummary() = ListSummary(
     name = name,
     checkedCount = items.count { it.isChecked },
     totalCount = items.size,
-    previewItems = items.filter { !it.isChecked }.take(3).map { it.text },
+    previewItems = items.filter { !it.isChecked }.take(3).map { ItemPreview(it.text, it.quantity) },
     updatedAt = updatedAt,
     archivedAt = archivedAt,
+    tripDates = tripDates,
 )

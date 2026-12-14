@@ -54,6 +54,9 @@ interface TemplateDao {
     @Query("UPDATE template_item SET text = :text WHERE id = :id")
     suspend fun updateItemText(id: Long, text: String)
 
+    @Query("UPDATE template_item SET quantity_kind = :kind, quantity_value = :value WHERE id = :id")
+    suspend fun setQuantity(id: Long, kind: String?, value: Int?)
+
     @Query("UPDATE template_item SET position = :position WHERE id = :id")
     suspend fun setItemPosition(id: Long, position: Int)
 

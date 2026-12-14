@@ -4,9 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.packinglist.core.data.domain.CreateListFromTemplatesUseCase
+import com.packinglist.core.model.NewTemplateItem
+import com.packinglist.core.model.QuantityRule
+import com.packinglist.core.model.TripDates
 import com.packinglist.core.testing.FakePackingListRepository
 import com.packinglist.core.testing.FakeTemplateRepository
 import com.packinglist.core.testing.MainDispatcherRule
+import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -23,9 +27,9 @@ class NewListViewModelTest {
     private val templates = FakeTemplateRepository()
     private val lists = FakePackingListRepository()
 
-    private fun TestScope.newListViewModel(): NewListViewModel {
+    private fun TestScope.newListViewModel(savedState: SavedStateHandle = SavedStateHandle()): NewListViewModel {
         val viewModel =
-            NewListViewModel(templates, CreateListFromTemplatesUseCase(templates, lists), SavedStateHandle())
+            NewListViewModel(templates, CreateListFromTemplatesUseCase(templates, lists), savedState)
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
         return viewModel
@@ -103,5 +107,56 @@ class NewListViewModelTest {
             assertThat(lists.current.getValue(created.listId).name).isEqualTo("Lisbon")
         }
         assertThat(viewModel.uiState.value.selectedCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `Q6 trip dates set per-day quantities and are saved on the list`() = runTest {
+        val essentials = templates.createWithItems(
+            "Essentials",
+            listOf(NewTemplateItem("Socks", QuantityRule.PerDay(7))),
+        )
+        val viewModel = newListViewModel()
+        val dates = TripDates(LocalDate.of(2027, 6, 11), LocalDate.of(2027, 6, 13))
+
+        viewModel.eventFlow.test {
+            viewModel.onToggleTemplate(essentials)
+            viewModel.onTripDatesChange(dates)
+            assertThat(viewModel.uiState.value.tripDates).isEqualTo(dates)
+            viewModel.onCreate(name = "")
+
+            val list = lists.current.getValue((awaitItem() as NewListEvent.Created).listId)
+            assertThat(list.tripDates).isEqualTo(dates)
+            assertThat(list.items.single().quantity).isEqualTo(2)
+        }
+        assertThat(viewModel.uiState.value.tripDates).isNull()
+    }
+
+    @Test
+    fun `Q7 without dates a per-day item gets 1`() = runTest {
+        val essentials = templates.createWithItems(
+            "Essentials",
+            listOf(NewTemplateItem("Socks", QuantityRule.PerDay(7))),
+        )
+        val viewModel = newListViewModel()
+
+        viewModel.eventFlow.test {
+            viewModel.onToggleTemplate(essentials)
+            viewModel.onTripDatesChange(TripDates(LocalDate.of(2027, 6, 11), LocalDate.of(2027, 6, 13)))
+            viewModel.onTripDatesChange(null)
+            viewModel.onCreate(name = "")
+
+            val list = lists.current.getValue((awaitItem() as NewListEvent.Created).listId)
+            assertThat(list.tripDates).isNull()
+            assertThat(list.items.single().quantity).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun `trip dates survive process death`() = runTest {
+        val savedState = SavedStateHandle()
+        val dates = TripDates(LocalDate.of(2027, 6, 11), LocalDate.of(2027, 6, 13))
+        newListViewModel(savedState).onTripDatesChange(dates)
+
+        assertThat(newListViewModel(savedState).uiState.value.tripDates).isEqualTo(dates)
     }
 }

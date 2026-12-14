@@ -11,6 +11,8 @@ data class PackingList(
     val createdAt: Instant,
     val updatedAt: Instant,
     val archivedAt: Instant?,
+    /** Set when the list was created, editable later; never changes items (product spec QD-5). */
+    val tripDates: TripDates? = null,
 ) {
     val isArchived: Boolean get() = archivedAt != null
 }
@@ -19,7 +21,20 @@ data class PackingList(
  * One line of a packing list. [position] is the item's index in the list's single global order,
  * which covers checked and unchecked items alike. Checking an item never changes its position.
  */
-data class ListItem(val id: Long, val text: String, val isChecked: Boolean, val position: Int)
+data class ListItem(
+    val id: Long,
+    val text: String,
+    val isChecked: Boolean,
+    val position: Int,
+    /** Null when the item has no quantity (product spec Q-1, QD-4). */
+    val quantity: Int? = null,
+)
+
+/** An item to add to a new list. */
+data class NewListItem(val text: String, val quantity: Int? = null)
+
+/** An unchecked item shown on a list card. */
+data class ItemPreview(val text: String, val quantity: Int? = null)
 
 /** What the Lists and Archive screens need to show a list card. */
 data class ListSummary(
@@ -27,9 +42,10 @@ data class ListSummary(
     val name: String,
     val checkedCount: Int,
     val totalCount: Int,
-    val previewItems: List<String>,
+    val previewItems: List<ItemPreview>,
     val updatedAt: Instant,
     val archivedAt: Instant?,
+    val tripDates: TripDates? = null,
 ) {
     val isPacked: Boolean get() = totalCount > 0 && checkedCount == totalCount
 }

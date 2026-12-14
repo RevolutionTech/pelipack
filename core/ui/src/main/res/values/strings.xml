@@ -5,6 +5,20 @@
     <string name="core_ui_no_items">No items</string>
     <string name="core_ui_select">Select</string>
     <string name="core_ui_clear_selection">Clear selection</string>
+    <!-- Product spec Q-2, Q-3. "×" is U+00D7. -->
+    <string name="core_ui_quantity">×%1$d</string>
+    <string name="core_ui_quantity_per_day">1 per day, max %1$d</string>
+    <string name="core_ui_quantity_description">quantity %1$d</string>
+    <string name="core_ui_quantity_per_day_description">1 per day, maximum %1$d</string>
+    <string name="core_ui_trip_dates">Trip dates</string>
+    <string name="core_ui_trip_dates_with_days">%1$s · %2$s</string>
+    <string name="core_ui_clear_dates">Clear</string>
+    <string name="core_ui_ok">OK</string>
+    <string name="core_ui_cancel">Cancel</string>
+    <plurals name="core_ui_day_count">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
     <plurals name="core_ui_packed_progress">
         <item quantity="one">%1$d of %2$d packed</item>
         <item quantity="other">%1$d of %2$d packed</item>

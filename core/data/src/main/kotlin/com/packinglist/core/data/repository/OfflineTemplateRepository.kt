@@ -3,9 +3,13 @@ package com.packinglist.core.data.repository
 import com.packinglist.core.data.domain.ItemOrdering
 import com.packinglist.core.database.TransactionRunner
 import com.packinglist.core.database.dao.TemplateDao
+import com.packinglist.core.database.model.QuantityKind
 import com.packinglist.core.database.model.TemplateEntity
 import com.packinglist.core.database.model.TemplateItemEntity
 import com.packinglist.core.database.model.TemplateWithItems
+import com.packinglist.core.model.NewTemplateItem
+import com.packinglist.core.model.QuantityLimits
+import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.Template
 import com.packinglist.core.model.TemplateItem
 import java.time.Clock
@@ -24,7 +28,7 @@ internal class OfflineTemplateRepository @Inject constructor(
 
     override fun observeTemplate(id: Long): Flow<Template?> = dao.observe(id).map { it?.toModel() }
 
-    override suspend fun create(name: String, itemTexts: List<String>): Long = transaction {
+    override suspend fun createWithItems(name: String, items: List<NewTemplateItem>): Long = transaction {
         val now = clock.millis()
         val id = dao.insert(
             TemplateEntity(
@@ -35,9 +39,11 @@ internal class OfflineTemplateRepository @Inject constructor(
             ),
         )
         dao.insertItems(
-            itemTexts.map { it.normalizedItem() }
-                .filter { it.isNotEmpty() }
-                .mapIndexed { index, text -> TemplateItemEntity(templateId = id, text = text, position = index) },
+            items.map { it.copy(text = it.text.normalizedItem()) }
+                .filter { it.text.isNotEmpty() }
+                .mapIndexed { index, item ->
+                    TemplateItemEntity(templateId = id, text = item.text, position = index).withQuantity(item.quantity)
+                },
         )
         id
     }
@@ -51,7 +57,10 @@ internal class OfflineTemplateRepository @Inject constructor(
 
     override suspend fun duplicate(id: Long): Long = transaction {
         val source = checkNotNull(dao.get(id)) { "Template $id does not exist" }
-        create(source.template.name, source.items.sortedBy { it.position }.map { it.text })
+        createWithItems(
+            source.template.name,
+            source.items.sortedBy { it.position }.map { NewTemplateItem(it.text, it.quantityRule()) },
+        )
     }
 
     override suspend fun delete(id: Long) = transaction {
@@ -88,6 +97,13 @@ internal class OfflineTemplateRepository @Inject constructor(
         dao.touch(templateId, clock.millis())
     }
 
+    override suspend fun setItemQuantity(itemId: Long, quantity: QuantityRule?) = transaction {
+        val templateId = dao.templateIdOf(itemId) ?: return@transaction
+        val stored = TemplateItemEntity(templateId = templateId, text = "", position = 0).withQuantity(quantity)
+        dao.setQuantity(itemId, stored.quantityKind, stored.quantityValue)
+        dao.touch(templateId, clock.millis())
+    }
+
     override suspend fun moveItem(templateId: Long, itemId: Long, beforeItemId: Long?) = transaction {
         writeOrder(ItemOrdering.move(dao.getItems(templateId).map { it.id }, itemId, beforeItemId))
         dao.touch(templateId, clock.millis())
@@ -112,6 +128,7 @@ internal class OfflineTemplateRepository @Inject constructor(
         dao.insertItems(
             toRestore.map {
                 TemplateItemEntity(id = it.id, templateId = templateId, text = it.text, position = it.position)
+                    .withQuantity(it.quantity)
             },
         )
         writeOrder(ItemOrdering.restore(existing.map { it.id }, toRestore.map { it.id to it.position }))
@@ -127,5 +144,21 @@ private fun TemplateWithItems.toModel() = Template(
     id = template.id,
     name = template.name,
     position = template.position,
-    items = items.sortedBy { it.position }.map { TemplateItem(it.id, it.text, it.position) },
+    items = items.sortedBy { it.position }.map { TemplateItem(it.id, it.text, it.position, it.quantityRule()) },
 )
+
+/** Reads the stored rule. Unknown kinds or out-of-range values read as no quantity, never a crash. */
+private fun TemplateItemEntity.quantityRule(): QuantityRule? {
+    val value = quantityValue?.takeIf { it in QuantityLimits.range } ?: return null
+    return when (quantityKind) {
+        QuantityKind.FIXED -> QuantityRule.Fixed(value)
+        QuantityKind.PER_DAY -> QuantityRule.PerDay(value)
+        else -> null
+    }
+}
+
+private fun TemplateItemEntity.withQuantity(rule: QuantityRule?): TemplateItemEntity = when (rule) {
+    null -> copy(quantityKind = null, quantityValue = null)
+    is QuantityRule.Fixed -> copy(quantityKind = QuantityKind.FIXED, quantityValue = QuantityLimits.clamp(rule.count))
+    is QuantityRule.PerDay -> copy(quantityKind = QuantityKind.PER_DAY, quantityValue = QuantityLimits.clamp(rule.max))
+}

@@ -1,5 +1,6 @@
 package com.packinglist.feature.lists
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,9 +15,16 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -27,10 +35,14 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,6 +51,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.packinglist.core.model.TripDates
+import com.packinglist.core.ui.TripDatesPickerDialog
+import com.packinglist.core.ui.tripDatesLabel
 import kotlinx.coroutines.launch
 
 /** The New list sheet (product spec §4.4). */
@@ -85,6 +100,7 @@ internal fun NewListSheet(
             uiState = uiState,
             nameState = nameState,
             onToggleTemplate = viewModel::onToggleTemplate,
+            onTripDatesChange = viewModel::onTripDatesChange,
             onCreate = { viewModel.onCreate(nameState.text.toString()) },
             onOpenTemplates = {
                 scope.launch {
@@ -103,10 +119,22 @@ internal fun NewListContent(
     uiState: NewListUiState,
     nameState: TextFieldState,
     onToggleTemplate: (Long) -> Unit,
+    onTripDatesChange: (TripDates?) -> Unit,
     onCreate: () -> Unit,
     onOpenTemplates: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    if (showDatePicker) {
+        TripDatesPickerDialog(
+            initial = uiState.tripDates,
+            onConfirm = {
+                onTripDatesChange(it)
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false },
+        )
+    }
     Column(
         modifier =
             modifier
@@ -126,6 +154,11 @@ internal fun NewListContent(
             placeholder = uiState.defaultName.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
             lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier.fillMaxWidth(),
+        )
+        TripDatesRow(
+            tripDates = uiState.tripDates,
+            onClick = { showDatePicker = true },
+            onClear = { onTripDatesChange(null) },
         )
         if (uiState.templates.isEmpty() && !uiState.isLoading) {
             Text(
@@ -169,6 +202,42 @@ internal fun NewListContent(
             Text(stringResource(R.string.lists_create))
         }
     }
+}
+
+/** Optional trip dates (product spec Q-6). */
+@Composable
+private fun TripDatesRow(tripDates: TripDates?, onClick: () -> Unit, onClear: () -> Unit) {
+    ListItem(
+        headlineContent = {
+            Text(
+                if (tripDates == null) {
+                    stringResource(R.string.lists_add_trip_dates)
+                } else {
+                    tripDatesLabel(tripDates)
+                },
+            )
+        },
+        supportingContent =
+            if (tripDates == null) {
+                { Text(stringResource(R.string.lists_trip_dates_hint)) }
+            } else {
+                null
+            },
+        leadingContent = { Icon(Icons.Outlined.DateRange, contentDescription = null) },
+        trailingContent =
+            tripDates?.let {
+                {
+                    IconButton(onClick = onClear) {
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.lists_clear_trip_dates))
+                    }
+                }
+            },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = stringResource(R.string.lists_trip_dates), onClick = onClick),
+    )
 }
 
 @Composable

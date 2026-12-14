@@ -36,6 +36,9 @@ interface PackingListDao {
     @Query("UPDATE packing_list SET archived_at = :archivedAt, updated_at = :now WHERE id IN (:ids)")
     suspend fun setArchivedAt(ids: Set<Long>, archivedAt: Long?, now: Long)
 
+    @Query("UPDATE packing_list SET trip_start = :start, trip_end = :end, updated_at = :now WHERE id = :id")
+    suspend fun setTripDates(id: Long, start: Long?, end: Long?, now: Long)
+
     @Query("UPDATE packing_list SET checked_expanded = :expanded WHERE id = :id")
     suspend fun setCheckedExpanded(id: Long, expanded: Boolean)
 
@@ -53,6 +56,9 @@ interface PackingListDao {
 
     @Query("UPDATE list_item SET text = :text WHERE id = :id")
     suspend fun updateItemText(id: Long, text: String)
+
+    @Query("UPDATE list_item SET quantity = :quantity WHERE id = :id")
+    suspend fun setQuantity(id: Long, quantity: Int?)
 
     @Query("UPDATE list_item SET is_checked = :checked WHERE id = :id")
     suspend fun setChecked(id: Long, checked: Boolean)

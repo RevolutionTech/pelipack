@@ -14,3 +14,6 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.robolectric)
 }
+
+// The migration tests run under Robolectric and read the exported schemas as assets.
+android.sourceSets.getByName("test").assets.srcDir("$projectDir/schemas")

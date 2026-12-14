@@ -1,5 +1,6 @@
 package com.packinglist.core.database
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.packinglist.core.database.dao.PackingListDao
@@ -22,8 +23,12 @@ import com.packinglist.core.database.model.TemplateItemEntity
         TemplateEntity::class,
         TemplateItemEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [
+        // 2: item quantities and trip dates. Only nullable columns are added.
+        AutoMigration(from = 1, to = 2),
+    ],
 )
 abstract class PackingListDatabase : RoomDatabase() {
     abstract fun packingListDao(): PackingListDao

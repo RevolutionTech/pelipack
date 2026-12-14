@@ -30,7 +30,8 @@ import com.packinglist.core.model.ListSummary
 
 /**
  * A list card for the Lists and Archive screens: name, "n of m packed" with a progress bar, a
- * "Packed" mark when complete, and a preview of up to three unchecked items (product spec L-2 – L-4).
+ * "Packed" mark when complete, the trip dates if any (Q-9), and a preview of up to three unchecked
+ * items with their quantities (product spec L-2 – L-4).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -80,6 +81,13 @@ fun ListSummaryCard(
                     )
                 }
             }
+            summary.tripDates?.let { dates ->
+                Text(
+                    text = tripDatesLabel(dates),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (summary.totalCount > 0) {
                 Text(
                     text =
@@ -115,11 +123,19 @@ fun ListSummaryCard(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = item,
+                        text = item.text,
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    item.quantity?.let { quantity ->
+                        Text(
+                            text = quantityLabel(quantity),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

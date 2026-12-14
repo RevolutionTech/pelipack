@@ -5,9 +5,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.packinglist.core.data.domain.CreateListFromTemplatesUseCase
-import com.packinglist.core.data.domain.mergedItemTexts
+import com.packinglist.core.data.domain.mergedItems
 import com.packinglist.core.data.repository.TemplateRepository
+import com.packinglist.core.model.TripDates
+import com.packinglist.core.model.dayCount
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +34,8 @@ data class NewListUiState(
     val selectedCount: Int = 0,
     /** The name used when the name field is left blank (N-3). */
     val defaultName: String = "",
+    /** Optional trip dates; quantities are worked out for them (Q-6, Q-7). */
+    val tripDates: TripDates? = null,
 )
 
 sealed interface NewListEvent {
@@ -46,26 +51,36 @@ class NewListViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val selection = savedStateHandle.getStateFlow(SELECTION_KEY, LongArray(0))
+
+    /** Start and end as epoch days, or empty for no dates. Kept across process death. */
+    private val tripDays = savedStateHandle.getStateFlow(TRIP_DATES_KEY, LongArray(0))
     private val events = Channel<NewListEvent>(Channel.BUFFERED)
     val eventFlow: Flow<NewListEvent> = events.receiveAsFlow()
     private var isCreating = false
 
     val uiState: StateFlow<NewListUiState> =
-        combine(templates.observeTemplates(), selection) { all, selectedArray ->
+        combine(templates.observeTemplates(), selection, tripDays) { all, selectedArray, days ->
             val selectedIds = selectedArray.toSet()
             val selected = all.filter { it.id in selectedIds }
+            val tripDates = days.toTripDates()
             NewListUiState(
                 isLoading = false,
                 templates = all.map { TemplateOption(it.id, it.name, it.items.size, it.id in selectedIds) },
-                itemCount = mergedItemTexts(selected).size,
+                itemCount = mergedItems(selected, tripDates.dayCount).size,
                 selectedCount = selected.size,
                 defaultName = selected.map { it.name.trim() }.filter { it.isNotEmpty() }.joinToString(" + "),
+                tripDates = tripDates,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), NewListUiState())
 
     fun onToggleTemplate(id: Long) {
         val current = selection.value.toSet()
         savedStateHandle[SELECTION_KEY] = (if (id in current) current - id else current + id).toLongArray()
+    }
+
+    fun onTripDatesChange(dates: TripDates?) {
+        savedStateHandle[TRIP_DATES_KEY] =
+            dates?.let { longArrayOf(it.start.toEpochDay(), it.end.toEpochDay()) } ?: LongArray(0)
     }
 
     fun onCreate(name: String) {
@@ -76,8 +91,9 @@ class NewListViewModel @Inject constructor(
                 .filter { it.isSelected }
                 .map { it.id }
                 .toSet()
+        val tripDates = tripDays.value.toTripDates()
         viewModelScope.launch {
-            val listId = createListFromTemplates(selectedIds, name)
+            val listId = createListFromTemplates(selectedIds, name, tripDates)
             reset()
             isCreating = false
             events.send(NewListEvent.Created(listId, focusTitle = selectedIds.isEmpty() && name.isBlank()))
@@ -87,10 +103,20 @@ class NewListViewModel @Inject constructor(
     /** Clears the selection, e.g. when the sheet is dismissed. */
     fun reset() {
         savedStateHandle[SELECTION_KEY] = LongArray(0)
+        savedStateHandle[TRIP_DATES_KEY] = LongArray(0)
     }
 
     private companion object {
         const val SELECTION_KEY = "new_list_selection"
+        const val TRIP_DATES_KEY = "new_list_trip_dates"
         const val STOP_TIMEOUT_MS = 5_000L
     }
+}
+
+private fun LongArray.toTripDates(): TripDates? = if (size == 2 &&
+    this[1] >= this[0]
+) {
+    TripDates(LocalDate.ofEpochDay(this[0]), LocalDate.ofEpochDay(this[1]))
+} else {
+    null
 }

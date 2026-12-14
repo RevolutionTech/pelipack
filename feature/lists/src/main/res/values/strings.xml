@@ -34,6 +34,10 @@
         <item quantity="one">%d template</item>
         <item quantity="other">%d templates</item>
     </plurals>
+    <string name="lists_add_trip_dates">Add trip dates</string>
+    <string name="lists_trip_dates_hint">Optional. Sets per-day quantities.</string>
+    <string name="lists_trip_dates">Choose trip dates</string>
+    <string name="lists_clear_trip_dates">Clear trip dates</string>
     <plurals name="lists_items_from_templates">
         <item quantity="one">%1$d item from %2$s</item>
         <item quantity="other">%1$d items from %2$s</item>

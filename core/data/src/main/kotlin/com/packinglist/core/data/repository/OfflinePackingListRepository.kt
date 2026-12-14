@@ -6,11 +6,16 @@ import com.packinglist.core.database.dao.PackingListDao
 import com.packinglist.core.database.model.ListItemEntity
 import com.packinglist.core.database.model.ListWithItems
 import com.packinglist.core.database.model.PackingListEntity
+import com.packinglist.core.model.ItemPreview
 import com.packinglist.core.model.ListItem
 import com.packinglist.core.model.ListSummary
+import com.packinglist.core.model.NewListItem
 import com.packinglist.core.model.PackingList
+import com.packinglist.core.model.QuantityLimits
+import com.packinglist.core.model.TripDates
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -32,16 +37,34 @@ internal class OfflinePackingListRepository @Inject constructor(
 
     override suspend fun getList(id: Long): PackingList? = dao.getList(id)?.toModel()
 
-    override suspend fun createList(name: String, itemTexts: List<String>): Long = transaction {
+    override suspend fun createList(name: String, items: List<NewListItem>, tripDates: TripDates?): Long = transaction {
         val now = clock.millis()
-        val id = dao.insertList(PackingListEntity(name = name.normalizedName(), createdAt = now, updatedAt = now))
+        val id = dao.insertList(
+            PackingListEntity(
+                name = name.normalizedName(),
+                createdAt = now,
+                updatedAt = now,
+                tripStart = tripDates?.start?.toEpochDay(),
+                tripEnd = tripDates?.end?.toEpochDay(),
+            ),
+        )
         dao.insertItems(
-            itemTexts.map { it.normalizedItem() }
-                .filter { it.isNotEmpty() }
-                .mapIndexed { index, text -> ListItemEntity(listId = id, text = text, position = index) },
+            items.map { it.copy(text = it.text.normalizedItem()) }
+                .filter { it.text.isNotEmpty() }
+                .mapIndexed { index, item ->
+                    ListItemEntity(
+                        listId = id,
+                        text = item.text,
+                        position = index,
+                        quantity = item.quantity?.let(QuantityLimits::clamp),
+                    )
+                },
         )
         id
     }
+
+    override suspend fun setTripDates(id: Long, tripDates: TripDates?) =
+        dao.setTripDates(id, tripDates?.start?.toEpochDay(), tripDates?.end?.toEpochDay(), clock.millis())
 
     override suspend fun rename(id: Long, name: String) = dao.rename(id, name.normalizedName(), clock.millis())
 
@@ -55,7 +78,9 @@ internal class OfflinePackingListRepository @Inject constructor(
     override suspend fun duplicate(id: Long, uncheckAll: Boolean): Long = transaction {
         val source = checkNotNull(dao.getList(id)) { "List $id does not exist" }
         val now = clock.millis()
-        val newId = dao.insertList(PackingListEntity(name = source.list.name, createdAt = now, updatedAt = now))
+        val newId = dao.insertList(
+            source.list.copy(id = 0, createdAt = now, updatedAt = now, archivedAt = null, checkedExpanded = true),
+        )
         dao.insertItems(
             source.items.sortedBy { it.position }.mapIndexed { index, item ->
                 ListItemEntity(
@@ -63,6 +88,7 @@ internal class OfflinePackingListRepository @Inject constructor(
                     text = item.text,
                     isChecked = item.isChecked && !uncheckAll,
                     position = index,
+                    quantity = item.quantity,
                 )
             },
         )
@@ -104,6 +130,12 @@ internal class OfflinePackingListRepository @Inject constructor(
         dao.touch(listId, clock.millis())
     }
 
+    override suspend fun setItemQuantity(itemId: Long, quantity: Int?) = transaction {
+        val listId = dao.listIdOf(itemId) ?: return@transaction
+        dao.setQuantity(itemId, quantity?.let(QuantityLimits::clamp))
+        dao.touch(listId, clock.millis())
+    }
+
     override suspend fun setCheckedStates(listId: Long, states: Map<Long, Boolean>) = transaction {
         states.forEach { (id, checked) -> dao.setChecked(id, checked) }
         dao.touch(listId, clock.millis())
@@ -140,6 +172,7 @@ internal class OfflinePackingListRepository @Inject constructor(
                     text = it.text,
                     isChecked = it.isChecked,
                     position = it.position,
+                    quantity = it.quantity,
                 )
             },
         )
@@ -157,12 +190,23 @@ private fun List<ListItemEntity>.checkedIds(): Set<Long> = filter { it.isChecked
 private fun ListWithItems.toModel() = PackingList(
     id = list.id,
     name = list.name,
-    items = items.sortedBy { it.position }.map { ListItem(it.id, it.text, it.isChecked, it.position) },
+    items = items.sortedBy { it.position }.map { it.toModel() },
     checkedSectionExpanded = list.checkedExpanded,
     createdAt = Instant.ofEpochMilli(list.createdAt),
     updatedAt = Instant.ofEpochMilli(list.updatedAt),
     archivedAt = list.archivedAt?.let(Instant::ofEpochMilli),
+    tripDates = list.tripDates(),
 )
+
+private fun ListItemEntity.toModel() =
+    ListItem(id, text, isChecked, position, quantity?.takeIf { it in QuantityLimits.range })
+
+/** Dates stored as epoch days. A half-set or reversed pair reads as no dates rather than crashing. */
+private fun PackingListEntity.tripDates(): TripDates? {
+    val start = tripStart ?: return null
+    val end = tripEnd ?: return null
+    return if (end >= start) TripDates(LocalDate.ofEpochDay(start), LocalDate.ofEpochDay(end)) else null
+}
 
 private fun ListWithItems.toSummary(): ListSummary {
     val sorted = items.sortedBy { it.position }
@@ -171,8 +215,11 @@ private fun ListWithItems.toSummary(): ListSummary {
         name = list.name,
         checkedCount = sorted.count { it.isChecked },
         totalCount = sorted.size,
-        previewItems = sorted.filter { !it.isChecked && it.text.isNotBlank() }.take(PREVIEW_ITEM_COUNT).map { it.text },
+        previewItems = sorted.filter { !it.isChecked && it.text.isNotBlank() }
+            .take(PREVIEW_ITEM_COUNT)
+            .map { item -> item.toModel().let { ItemPreview(it.text, it.quantity) } },
         updatedAt = Instant.ofEpochMilli(list.updatedAt),
         archivedAt = list.archivedAt?.let(Instant::ofEpochMilli),
+        tripDates = list.tripDates(),
     )
 }
