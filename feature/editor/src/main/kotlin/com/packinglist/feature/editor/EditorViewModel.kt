@@ -7,6 +7,7 @@ import com.packinglist.core.data.di.ApplicationScope
 import com.packinglist.core.data.repository.PackingListRepository
 import com.packinglist.core.data.repository.TemplateRepository
 import com.packinglist.core.model.ContentLimits
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.NewTemplateItem
 import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.TripDates
@@ -147,6 +148,8 @@ class EditorViewModel @Inject constructor(
         val kept = split.keptText
         val target = FieldTarget.Item(itemId)
         val before = currentText(target)
+        // New lines are of the same type as the item they come from (product spec TD-5).
+        val type = typeOf(itemId)
         itemDrafts.update { it + (itemId to kept) }
         dirtyItems -= itemId
         launchWrite {
@@ -157,10 +160,10 @@ class EditorViewModel @Inject constructor(
             }
             val newIds = if (split.insertAbove) {
                 // The item keeps its ID, text and focus, so earlier undo steps still point at it.
-                store.insertItemsBefore(beforeItemId = itemId, texts = split.newTexts)
+                store.insertItemsBefore(beforeItemId = itemId, texts = split.newTexts, type = type)
                     .also { requestFocus(target, cursor = 0) }
             } else {
-                store.insertItems(afterItemId = itemId, texts = split.newTexts)
+                store.insertItems(afterItemId = itemId, texts = split.newTexts, type = type)
                     .also { requestFocus(FieldTarget.Item(it.last()), cursor = if (split.isEnter) 0 else null) }
             }
             var removed: List<ChecklistItem> = emptyList()
@@ -198,7 +201,8 @@ class EditorViewModel @Inject constructor(
     fun onBackspaceInEmptyItem(itemId: Long) {
         if (isReadOnly() || currentText(FieldTarget.Item(itemId)).isNotEmpty()) return
         val state = uiState.value
-        val section = if (state.checkedItems.any { it.id == itemId }) state.checkedItems else state.uncheckedItems
+        val unchecked = state.todoItems + state.uncheckedItems
+        val section = if (state.checkedItems.any { it.id == itemId }) state.checkedItems else unchecked
         val index = section.indexOfFirst { it.id == itemId }
         val previous = section.getOrNull(index - 1)
         launchWrite {
@@ -216,11 +220,16 @@ class EditorViewModel @Inject constructor(
 
     // region Item actions
 
-    fun onAddItem() {
+    fun onAddItem() = addBlankItem(ItemType.PACK)
+
+    /** TD-3: an empty to-do at the end of the unchecked to-dos, focused. */
+    fun onAddTodo() = addBlankItem(ItemType.TODO)
+
+    private fun addBlankItem(type: ItemType) {
         if (isReadOnly()) return
         launchWrite {
             closeOpenEdit()
-            val ids = store.insertItems(afterItemId = null, texts = listOf(""))
+            val ids = store.insertItems(afterItemId = null, texts = listOf(""), type = type)
             requestFocus(FieldTarget.Item(ids.single()), cursor = null)
             val step = store.addItemsStep(ids, snapshot = ::snapshotItems)
             pushStep(step)
@@ -266,9 +275,23 @@ class EditorViewModel @Inject constructor(
         launchWrite { deleteItemLocked(itemId, showSnackbar = true) }
     }
 
-    /** Sets or removes an item's quantity (product spec Q-4, Q-5). */
-    fun onQuantityChange(itemId: Long, quantity: QuantityRule?) {
+    /** Makes an item a to-do or a packing item (product spec TD-4); undo restores type, place and quantity. */
+    fun onItemTypeChange(itemId: Long, type: ItemType) {
         if (isReadOnly()) return
+        launchWrite {
+            closeOpenEdit()
+            flushTextLocked()
+            val items = currentItems()
+            val item = items.firstOrNull { it.id == itemId } ?: return@launchWrite
+            if (item.type == type) return@launchWrite
+            store.setItemType(itemId, type)
+            pushStep(store.typeStep(items.map { it.id }, item, type))
+        }
+    }
+
+    /** Sets or removes an item's quantity (product spec Q-4, Q-5). To-dos have none (TD-8). */
+    fun onQuantityChange(itemId: Long, quantity: QuantityRule?) {
+        if (isReadOnly() || typeOf(itemId) == ItemType.TODO) return
         launchWrite {
             closeOpenEdit()
             val before = currentItems().firstOrNull { it.id == itemId }?.quantity
@@ -307,7 +330,8 @@ class EditorViewModel @Inject constructor(
         val order = (dragOrder.value ?: uncheckedIds()).toMutableList()
         val fromIndex = order.indexOf(from)
         val toIndex = order.indexOf(to)
-        if (fromIndex < 0 || toIndex < 0) return
+        // A drag stays within its section (TD-6, TD-D3).
+        if (fromIndex < 0 || toIndex < 0 || typeOf(from) != typeOf(to)) return
         if (draggingId == null) {
             closeOpenEdit()
             draggingId = from
@@ -338,7 +362,10 @@ class EditorViewModel @Inject constructor(
         if (isReadOnly()) return
         launchWrite {
             closeOpenEdit()
-            val order = uncheckedIds()
+            // Moves stay within the item's section: "Move to top" of a packing item means the top of
+            // the packing items (TD-6).
+            val type = typeOf(itemId)
+            val order = checklist()?.items.orEmpty().filter { !it.isChecked && it.type == type }.map { it.id }
             val index = order.indexOf(itemId)
             if (index < 0) return@launchWrite
             val canMove = when (direction) {
@@ -443,7 +470,7 @@ class EditorViewModel @Inject constructor(
             flushTextLocked()
             templates.createWithItems(
                 currentText(FieldTarget.Title),
-                currentItems().map { NewTemplateItem(it.text, it.quantity) },
+                currentItems().map { NewTemplateItem(it.text, it.quantity, it.type) },
             )
             snackbar.show(SnackbarRequest(UiText.Res(R.string.editor_template_saved)))
         }
@@ -625,6 +652,9 @@ class EditorViewModel @Inject constructor(
 
     private fun snapshotItems(ids: List<Long>): List<ChecklistItem> = currentItems().filter { it.id in ids }
 
+    private fun typeOf(itemId: Long): ItemType =
+        checklist()?.items?.firstOrNull { it.id == itemId }?.type ?: ItemType.PACK
+
     private fun uncheckedIds(): List<Long> = checklist()?.items.orEmpty().filter { !it.isChecked }.map { it.id }
 
     private fun currentText(target: FieldTarget): String = when (target) {
@@ -645,7 +675,9 @@ class EditorViewModel @Inject constructor(
         if (source !is Source.Loaded) return EditorUiState(isTemplate = isTemplate)
         val checklist = source.checklist
             ?: return EditorUiState(isLoading = false, isMissing = true, isTemplate = isTemplate)
-        val items = checklist.items.map { EditorItem(it.id, drafts[it.id] ?: it.text, it.isChecked, it.quantity) }
+        val items = checklist.items.map {
+            EditorItem(it.id, drafts[it.id] ?: it.text, it.isChecked, it.quantity, it.type)
+        }
         var unchecked = items.filter { !it.isChecked }
         if (drag != null && drag.toSet() == unchecked.map { it.id }.toSet()) {
             val byId = unchecked.associateBy { it.id }
@@ -656,7 +688,8 @@ class EditorViewModel @Inject constructor(
             isTemplate = isTemplate,
             title = title ?: checklist.title,
             isArchived = checklist.isArchived,
-            uncheckedItems = unchecked,
+            todoItems = unchecked.filter { it.type == ItemType.TODO },
+            uncheckedItems = unchecked.filter { it.type == ItemType.PACK },
             checkedItems = items.filter { it.isChecked },
             checkedSectionExpanded = checklist.checkedSectionExpanded,
             focusedItemId = interaction.focus.focusedItemId,

@@ -25,6 +25,13 @@
     <string name="editor_reorder">Drag to reorder</string>
     <string name="editor_show_checked">Show checked items</string>
     <string name="editor_hide_checked">Hide checked items</string>
+    <!-- To-dos (product spec §4.7) -->
+    <string name="editor_todo_heading">To do</string>
+    <string name="editor_pack_heading">Pack</string>
+    <string name="editor_add_todo">Add to-do</string>
+    <string name="editor_item_options">Item options</string>
+    <string name="editor_make_todo">Make to-do</string>
+    <string name="editor_make_packing_item">Make packing item</string>
     <string name="editor_archived_banner">This list is archived</string>
     <plurals name="editor_checked_items">
         <item quantity="one">%d checked item</item>

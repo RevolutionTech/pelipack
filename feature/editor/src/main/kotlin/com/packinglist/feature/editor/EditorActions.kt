@@ -1,6 +1,7 @@
 package com.packinglist.feature.editor
 
 import androidx.compose.runtime.Immutable
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.TripDates
 
@@ -18,6 +19,8 @@ class EditorActions(
     val onCheckedChange: (Long, Boolean) -> Unit = { _, _ -> },
     val onDeleteItem: (Long) -> Unit = {},
     val onAddItem: () -> Unit = {},
+    val onAddTodo: () -> Unit = {},
+    val onItemTypeChange: (Long, ItemType) -> Unit = { _, _ -> },
     val onToggleCheckedSection: () -> Unit = {},
     val onDragMove: (Any, Any) -> Unit = { _, _ -> },
     val onDragStop: () -> Unit = {},

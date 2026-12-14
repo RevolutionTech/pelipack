@@ -2,6 +2,7 @@ package com.packinglist.feature.editor
 
 import com.packinglist.core.data.repository.PackingListRepository
 import com.packinglist.core.data.repository.TemplateRepository
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.ListItem
 import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.TemplateItem
@@ -26,6 +27,7 @@ internal data class ChecklistItem(
     val isChecked: Boolean,
     val position: Int,
     val quantity: QuantityRule? = null,
+    val type: ItemType = ItemType.PACK,
 )
 
 /**
@@ -37,9 +39,12 @@ internal interface ChecklistStore {
 
     suspend fun rename(name: String)
 
-    suspend fun insertItems(afterItemId: Long?, texts: List<String>): List<Long>
+    suspend fun insertItems(afterItemId: Long?, texts: List<String>, type: ItemType = ItemType.PACK): List<Long>
 
-    suspend fun insertItemsBefore(beforeItemId: Long, texts: List<String>): List<Long>
+    suspend fun insertItemsBefore(beforeItemId: Long, texts: List<String>, type: ItemType = ItemType.PACK): List<Long>
+
+    /** Also drops a to-do's quantity and moves the item into its new section (product spec TD-4). */
+    suspend fun setItemType(itemId: Long, type: ItemType)
 
     suspend fun updateItemText(itemId: Long, text: String)
 
@@ -76,6 +81,7 @@ internal class ListChecklistStore(private val listId: Long, private val reposito
                         isChecked = item.isChecked,
                         position = item.position,
                         quantity = item.quantity?.let(QuantityRule::Fixed),
+                        type = item.type,
                     )
                 },
                 isArchived = it.isArchived,
@@ -87,11 +93,13 @@ internal class ListChecklistStore(private val listId: Long, private val reposito
 
     override suspend fun rename(name: String) = repository.rename(listId, name)
 
-    override suspend fun insertItems(afterItemId: Long?, texts: List<String>) =
-        repository.insertItems(listId, afterItemId, texts)
+    override suspend fun insertItems(afterItemId: Long?, texts: List<String>, type: ItemType) =
+        repository.insertItems(listId, afterItemId, texts, type)
 
-    override suspend fun insertItemsBefore(beforeItemId: Long, texts: List<String>) =
-        repository.insertItemsBefore(listId, beforeItemId, texts)
+    override suspend fun insertItemsBefore(beforeItemId: Long, texts: List<String>, type: ItemType) =
+        repository.insertItemsBefore(listId, beforeItemId, texts, type)
+
+    override suspend fun setItemType(itemId: Long, type: ItemType) = repository.setItemType(itemId, type)
 
     override suspend fun updateItemText(itemId: Long, text: String) = repository.updateItemText(itemId, text)
 
@@ -107,7 +115,7 @@ internal class ListChecklistStore(private val listId: Long, private val reposito
 
     override suspend fun restoreItems(items: List<ChecklistItem>) = repository.restoreItems(
         listId,
-        items.map { ListItem(it.id, it.text, it.isChecked, it.position, it.quantity?.value) },
+        items.map { ListItem(it.id, it.text, it.isChecked, it.position, it.quantity?.value, it.type) },
     )
 
     override suspend fun setCheckedSectionExpanded(expanded: Boolean) =
@@ -127,7 +135,7 @@ internal class TemplateChecklistStore(private val templateId: Long, private val 
             Checklist(
                 title = it.name,
                 items = it.items.map { item ->
-                    ChecklistItem(item.id, item.text, isChecked = false, item.position, item.quantity)
+                    ChecklistItem(item.id, item.text, isChecked = false, item.position, item.quantity, item.type)
                 },
                 isArchived = false,
                 checkedSectionExpanded = false,
@@ -137,11 +145,13 @@ internal class TemplateChecklistStore(private val templateId: Long, private val 
 
     override suspend fun rename(name: String) = repository.rename(templateId, name)
 
-    override suspend fun insertItems(afterItemId: Long?, texts: List<String>) =
-        repository.insertItems(templateId, afterItemId, texts)
+    override suspend fun insertItems(afterItemId: Long?, texts: List<String>, type: ItemType) =
+        repository.insertItems(templateId, afterItemId, texts, type)
 
-    override suspend fun insertItemsBefore(beforeItemId: Long, texts: List<String>) =
-        repository.insertItemsBefore(templateId, beforeItemId, texts)
+    override suspend fun insertItemsBefore(beforeItemId: Long, texts: List<String>, type: ItemType) =
+        repository.insertItemsBefore(templateId, beforeItemId, texts, type)
+
+    override suspend fun setItemType(itemId: Long, type: ItemType) = repository.setItemType(itemId, type)
 
     override suspend fun updateItemText(itemId: Long, text: String) = repository.updateItemText(itemId, text)
 
@@ -156,8 +166,12 @@ internal class TemplateChecklistStore(private val templateId: Long, private val 
 
     override suspend fun deleteItems(itemIds: Set<Long>) = repository.deleteItems(templateId, itemIds)
 
-    override suspend fun restoreItems(items: List<ChecklistItem>) =
-        repository.restoreItems(templateId, items.map { TemplateItem(it.id, it.text, it.position, it.quantity) })
+    override suspend fun restoreItems(items: List<ChecklistItem>) = repository.restoreItems(
+        templateId,
+        items.map {
+            TemplateItem(it.id, it.text, it.position, it.quantity, it.type)
+        },
+    )
 
     override suspend fun setCheckedSectionExpanded(expanded: Boolean) = Unit
 

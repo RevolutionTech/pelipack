@@ -5,7 +5,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** What kind of change an [UndoStep] reverses. The UI can map it to a label. */
-enum class UndoKind { CHECK, UNCHECK_ALL, ADD_ITEMS, DELETE_ITEMS, EDIT_TEXT, RENAME, REORDER, QUANTITY, TRIP_DATES }
+enum class UndoKind {
+    CHECK,
+    UNCHECK_ALL,
+    ADD_ITEMS,
+    DELETE_ITEMS,
+    EDIT_TEXT,
+    RENAME,
+    REORDER,
+    QUANTITY,
+    TRIP_DATES,
+    TYPE,
+}
 
 /** One reversible change (technical spec §6.5). */
 interface UndoStep {

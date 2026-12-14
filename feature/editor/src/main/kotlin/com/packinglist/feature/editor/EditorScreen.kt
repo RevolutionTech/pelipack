@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
@@ -76,9 +77,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.packinglist.core.designsystem.component.ConfirmDialog
+import com.packinglist.core.designsystem.component.ReorderState
 import com.packinglist.core.designsystem.component.ReorderableRow
 import com.packinglist.core.designsystem.component.rememberReorderState
 import com.packinglist.core.model.ContentLimits
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.TripDates
 import com.packinglist.core.ui.LocalSnackbarHostState
@@ -123,6 +126,8 @@ internal fun EditorRoute(
             onCheckedChange = viewModel::onCheckedChange,
             onDeleteItem = viewModel::onDeleteItem,
             onAddItem = viewModel::onAddItem,
+            onAddTodo = viewModel::onAddTodo,
+            onItemTypeChange = viewModel::onItemTypeChange,
             onToggleCheckedSection = viewModel::onToggleCheckedSection,
             onDragMove = viewModel::onDragMove,
             onDragStop = viewModel::onDragStop,
@@ -225,12 +230,16 @@ private fun EditorContent(
         val target = uiState.focusRequest?.target as? FieldTarget.Item ?: return@LaunchedEffect
         val key: Any = target.id
         if (listState.layoutInfo.visibleItemsInfo.none { it.key == key }) {
-            val offset = rowsAboveItems(uiState)
-            val index = uiState.uncheckedItems.indexOfFirst { it.id == target.id }
-            if (index >= 0) listState.animateScrollToItem(index + offset)
+            lazyIndexOf(uiState, target.id)?.let { listState.animateScrollToItem(it) }
         }
     }
 
+    val rowActions = RowActions(
+        actions = actions,
+        showCheckbox = showCheckbox,
+        readOnly = readOnly,
+        onQuantityClick = { quantityItemId = it },
+    )
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(bottom = 96.dp),
@@ -260,40 +269,17 @@ private fun EditorContent(
                 TripDatesLine(tripDates = tripDates, onClick = if (readOnly) null else onEditTripDates)
             }
         }
-        val unchecked = uiState.uncheckedItems
-        items(unchecked, key = { it.id }) { item ->
-            val index = unchecked.indexOf(item)
-            ReorderableRow(state = reorderState, key = item.id, enabled = !readOnly) { isDragging ->
-                ChecklistRow(
-                    item = item,
-                    showCheckbox = showCheckbox,
-                    readOnly = readOnly,
-                    isFocused = uiState.focusedItemId == item.id,
-                    focusRequest = uiState.focusRequest,
-                    onTextChange = { actions.onItemTextChange(item.id, it) },
-                    onCheckedChange = { actions.onCheckedChange(item.id, it) },
-                    onFocusChange = { actions.onItemFocusChange(item.id, it) },
-                    onBackspaceWhenEmpty = { actions.onBackspaceInEmptyItem(item.id) },
-                    onDelete = { actions.onDeleteItem(item.id) },
-                    onConsumeFocusRequest = actions.onConsumeFocusRequest,
-                    onQuantityClick = { quantityItemId = item.id },
-                    onQuantityChange = { actions.onQuantityChange(item.id, it) },
-                    dragHandleModifier = if (readOnly) null else Modifier.dragHandle(actions.onDragStop),
-                    isDragging = isDragging,
-                    moveActions = if (readOnly) {
-                        null
-                    } else {
-                        MoveActions(
-                            canMoveUp = index > 0,
-                            canMoveDown = index < unchecked.lastIndex,
-                            onMove = { actions.onMoveItem(item.id, it) },
-                        )
-                    },
-                )
+        if (uiState.hasTodos) {
+            item(key = "todo_heading") { SectionHeading(R.string.editor_todo_heading) }
+            uncheckedSection(uiState.todoItems, uiState, reorderState, rowActions)
+            if (!readOnly) {
+                item(key = "add_todo") { AddItemRow(label = R.string.editor_add_todo, onClick = actions.onAddTodo) }
             }
+            item(key = "pack_heading") { SectionHeading(R.string.editor_pack_heading) }
         }
+        uncheckedSection(uiState.uncheckedItems, uiState, reorderState, rowActions)
         if (!readOnly) {
-            item(key = "add_item") { AddItemRow(onClick = actions.onAddItem) }
+            item(key = "add_item") { AddItemRow(label = R.string.editor_add_item, onClick = actions.onAddItem) }
         }
         if (uiState.checkedItems.isNotEmpty()) {
             item(key = "checked_header") {
@@ -305,21 +291,11 @@ private fun EditorContent(
             }
             if (uiState.checkedSectionExpanded) {
                 items(uiState.checkedItems, key = { it.id }) { item ->
-                    ChecklistRow(
+                    EditorRow(
                         item = item,
-                        showCheckbox = showCheckbox,
-                        readOnly = readOnly,
-                        isFocused = uiState.focusedItemId == item.id,
-                        focusRequest = uiState.focusRequest,
-                        onTextChange = { actions.onItemTextChange(item.id, it) },
-                        onCheckedChange = { actions.onCheckedChange(item.id, it) },
-                        onFocusChange = { actions.onItemFocusChange(item.id, it) },
-                        onBackspaceWhenEmpty = { actions.onBackspaceInEmptyItem(item.id) },
-                        onDelete = { actions.onDeleteItem(item.id) },
-                        onConsumeFocusRequest = actions.onConsumeFocusRequest,
+                        uiState = uiState,
+                        rowActions = rowActions,
                         modifier = Modifier.animateItem(),
-                        onQuantityClick = { quantityItemId = item.id },
-                        onQuantityChange = { actions.onQuantityChange(item.id, it) },
                     )
                 }
             }
@@ -327,9 +303,101 @@ private fun EditorContent(
     }
 }
 
+/** What every row needs besides its item; built once per composition of the list. */
+private class RowActions(
+    val actions: EditorActions,
+    val showCheckbox: Boolean,
+    val readOnly: Boolean,
+    val onQuantityClick: (Long) -> Unit,
+)
+
+/** One section's unchecked rows. Drag and the move actions stay inside the section (TD-6). */
+private fun LazyListScope.uncheckedSection(
+    section: List<EditorItem>,
+    uiState: EditorUiState,
+    reorderState: ReorderState,
+    rowActions: RowActions,
+) {
+    val readOnly = rowActions.readOnly
+    items(section, key = { it.id }) { item ->
+        val index = section.indexOf(item)
+        ReorderableRow(state = reorderState, key = item.id, enabled = !readOnly) { isDragging ->
+            EditorRow(
+                item = item,
+                uiState = uiState,
+                rowActions = rowActions,
+                dragHandleModifier = if (readOnly) null else Modifier.dragHandle(rowActions.actions.onDragStop),
+                isDragging = isDragging,
+                moveActions = if (readOnly) {
+                    null
+                } else {
+                    MoveActions(
+                        canMoveUp = index > 0,
+                        canMoveDown = index < section.lastIndex,
+                        onMove = { rowActions.actions.onMoveItem(item.id, it) },
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun EditorRow(
+    item: EditorItem,
+    uiState: EditorUiState,
+    rowActions: RowActions,
+    modifier: Modifier = Modifier,
+    dragHandleModifier: Modifier? = null,
+    isDragging: Boolean = false,
+    moveActions: MoveActions? = null,
+) {
+    val actions = rowActions.actions
+    val otherType = if (item.type == ItemType.TODO) ItemType.PACK else ItemType.TODO
+    ChecklistRow(
+        item = item,
+        showCheckbox = rowActions.showCheckbox,
+        readOnly = rowActions.readOnly,
+        isFocused = uiState.focusedItemId == item.id,
+        focusRequest = uiState.focusRequest,
+        onTextChange = { actions.onItemTextChange(item.id, it) },
+        onCheckedChange = { actions.onCheckedChange(item.id, it) },
+        onFocusChange = { actions.onItemFocusChange(item.id, it) },
+        onBackspaceWhenEmpty = { actions.onBackspaceInEmptyItem(item.id) },
+        onDelete = { actions.onDeleteItem(item.id) },
+        onConsumeFocusRequest = actions.onConsumeFocusRequest,
+        modifier = modifier,
+        onQuantityClick = { rowActions.onQuantityClick(item.id) },
+        onQuantityChange = { actions.onQuantityChange(item.id, it) },
+        onTypeChange = { actions.onItemTypeChange(item.id, otherType) },
+        dragHandleModifier = dragHandleModifier,
+        isDragging = isDragging,
+        moveActions = moveActions,
+    )
+}
+
 /** The archived banner, the title and the trip dates line come before the first item. */
 private fun rowsAboveItems(uiState: EditorUiState): Int =
     listOf(uiState.isArchived, true, !uiState.isTemplate && uiState.tripDates != null).count { it }
+
+/** The LazyColumn index of [itemId], following the rows EditorContent emits; null if not shown. */
+private fun lazyIndexOf(uiState: EditorUiState, itemId: Long): Int? {
+    val addRow = if (uiState.isReadOnly) 0 else 1
+    // Each section: the rows before it, then its items. Mirrors EditorContent's order.
+    val sections = buildList {
+        var base = rowsAboveItems(uiState)
+        if (uiState.hasTodos) {
+            add(base + 1 to uiState.todoItems) // after the To do heading
+            base += 1 + uiState.todoItems.size + addRow + 1 // Add to-do, Pack heading
+        }
+        add(base to uiState.uncheckedItems)
+        base += uiState.uncheckedItems.size + addRow + 1 // Add item, checked header
+        if (uiState.checkedSectionExpanded) add(base to uiState.checkedItems)
+    }
+    return sections.firstNotNullOfOrNull { (start, items) ->
+        items.indexOfFirst { it.id == itemId }.takeIf { it >= 0 }?.let { start + it }
+    }
+}
 
 /** Shows the quantity sheet for [itemId], if it is still there and the checklist is editable. */
 @Composable
@@ -339,8 +407,8 @@ private fun QuantitySheetHost(
     onQuantityChange: (Long, QuantityRule?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val item = (uiState.uncheckedItems + uiState.checkedItems).firstOrNull { it.id == itemId }
-    if (item == null || uiState.isReadOnly) return
+    val item = uiState.allItems.firstOrNull { it.id == itemId }
+    if (item == null || uiState.isReadOnly || item.type == ItemType.TODO) return
     QuantitySheet(
         itemText = item.text,
         initial = item.quantity,
@@ -388,6 +456,7 @@ private fun EditorTopBar(
                     }
                     when {
                         uiState.isTemplate -> {
+                            MenuItem(R.string.editor_add_todo, close(actions.onAddTodo))
                             MenuItem(R.string.editor_duplicate, close(actions.onDuplicate))
                         }
 
@@ -397,6 +466,7 @@ private fun EditorTopBar(
                         }
 
                         else -> {
+                            MenuItem(R.string.editor_add_todo, close(actions.onAddTodo))
                             MenuItem(
                                 R.string.editor_uncheck_all,
                                 close(actions.onUncheckAll),
@@ -520,7 +590,20 @@ private fun TripDatesLine(tripDates: TripDates, onClick: (() -> Unit)?) {
 }
 
 @Composable
-private fun AddItemRow(onClick: () -> Unit) {
+private fun SectionHeading(label: Int) {
+    Text(
+        text = stringResource(label),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+            .semantics { heading() },
+    )
+}
+
+@Composable
+private fun AddItemRow(label: Int, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -534,7 +617,7 @@ private fun AddItemRow(onClick: () -> Unit) {
             Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
-            text = stringResource(R.string.editor_add_item),
+            text = stringResource(label),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

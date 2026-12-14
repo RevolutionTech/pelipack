@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.common.truth.Truth.assertThat
 import com.packinglist.core.designsystem.theme.PackingListTheme
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.TripDates
 import java.time.LocalDate
@@ -230,5 +231,66 @@ class EditorScreenTest {
         composeRule.onNodeWithText("×2").assertIsDisplayed()
         composeRule.onNode(hasText("×2") and hasClickAction()).assertDoesNotExist()
         composeRule.onNode(hasClickAction() and hasText("2 days", substring = true)).assertDoesNotExist()
+    }
+
+    private val todoState = state.copy(
+        todoItems = listOf(
+            EditorItem(10, "Check passport expiry", false, type = ItemType.TODO),
+            EditorItem(11, "Water the plants", false, type = ItemType.TODO),
+        ),
+        uncheckedItems = state.uncheckedItems.take(1) + EditorItem(2, "Sunscreen", false, QuantityRule.Fixed(2)),
+        checkedItems = listOf(
+            EditorItem(12, "Book taxi", true, type = ItemType.TODO),
+            EditorItem(3, "Swimsuit", true),
+        ),
+    )
+
+    @Test
+    fun `TD2 TD3 to-dos have their own section with a heading and an Add to-do row`() {
+        var addedTodo = false
+        show(todoState, EditorActions(onAddTodo = { addedTodo = true }))
+
+        composeRule.onNodeWithText("To do").assertIsDisplayed()
+        composeRule.onNodeWithText("Pack").assertIsDisplayed()
+        composeRule.onNodeWithText("2 checked items").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/editor_todos.png")
+
+        composeRule.onNodeWithText("Add to-do").performClick()
+        assertThat(addedTodo).isTrue()
+    }
+
+    @Test
+    fun `TD-D1 without to-dos there are no section headings`() {
+        show(state)
+
+        composeRule.onNodeWithText("To do").assertDoesNotExist()
+        composeRule.onNodeWithText("Pack").assertDoesNotExist()
+        composeRule.onNodeWithText("Add to-do").assertDoesNotExist()
+    }
+
+    @Test
+    fun `TD4 the focused item's menu makes it a to-do`() {
+        var change: Pair<Long, ItemType>? = null
+        show(state.copy(focusedItemId = 1), EditorActions(onItemTypeChange = { id, type -> change = id to type }))
+
+        composeRule.onNodeWithContentDescription("Item options").performClick()
+        composeRule.onNodeWithText("Make to-do").performClick()
+
+        assertThat(change).isEqualTo(1L to ItemType.TODO)
+    }
+
+    @Test
+    fun `TD8 a focused to-do offers no quantity but can become a packing item`() {
+        var change: Pair<Long, ItemType>? = null
+        show(
+            todoState.copy(focusedItemId = 10),
+            EditorActions(onItemTypeChange = { id, type -> change = id to type }),
+        )
+
+        composeRule.onNodeWithContentDescription("Add quantity").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Item options").performClick()
+        composeRule.onNodeWithText("Make packing item").performClick()
+
+        assertThat(change).isEqualTo(10L to ItemType.PACK)
     }
 }

@@ -2,6 +2,7 @@ package com.packinglist.feature.editor
 
 import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.NewListItem
 import com.packinglist.core.model.NewTemplateItem
 import com.packinglist.core.model.QuantityRule
@@ -46,8 +47,22 @@ class EditorViewModelTest {
 
     private fun EditorViewModel.checked() = uiState.value.checkedItems.map { it.text }
 
-    private fun EditorViewModel.idOf(text: String) =
-        (uiState.value.uncheckedItems + uiState.value.checkedItems).first { it.text == text }.id
+    private fun EditorViewModel.todos() = uiState.value.todoItems.map { it.text }
+
+    private fun EditorViewModel.idOf(text: String) = uiState.value.allItems.first { it.text == text }.id
+
+    /** A list with to-dos "T1", "T2" and packing items "A" (quantity 2), "B", "C". */
+    private suspend fun listWithTodos(): Long = lists.createList(
+        "Trip",
+        listOf(
+            NewListItem("A", 2),
+            NewListItem("T1", type = ItemType.TODO),
+            NewListItem("B"),
+            NewListItem("T2", type = ItemType.TODO),
+            NewListItem("C"),
+        ),
+        tripDates = null,
+    )
 
     @Test
     fun `scenario 2 unchecking returns an item after the item it followed`() = runTest {
@@ -520,5 +535,149 @@ class EditorViewModelTest {
         runCurrent()
 
         assertThat(templates.current.last().items.single().quantity).isEqualTo(QuantityRule.PerDay(7))
+    }
+
+    @Test
+    fun `TD2 to-dos are shown in their own section before packing items`() = runTest {
+        val editor = editorFor(listWithTodos())
+
+        assertThat(editor.todos()).containsExactly("T1", "T2").inOrder()
+        assertThat(editor.unchecked()).containsExactly("A", "B", "C").inOrder()
+        assertThat(editor.uiState.value.hasTodos).isTrue()
+    }
+
+    @Test
+    fun `TD-D1 a list without to-dos has no To do section`() = runTest {
+        val editor = editorFor(lists.createList("Trip", listOf("A")))
+
+        assertThat(editor.uiState.value.hasTodos).isFalse()
+    }
+
+    @Test
+    fun `TD3 Add to-do adds a focused empty to-do after the last to-do`() = runTest {
+        val listId = listWithTodos()
+        val editor = editorFor(listId)
+
+        editor.onAddTodo()
+        runCurrent()
+
+        val todos = editor.uiState.value.todoItems
+        assertThat(todos.map { it.text }).containsExactly("T1", "T2", "").inOrder()
+        assertThat(editor.uiState.value.focusRequest?.target).isEqualTo(FieldTarget.Item(todos.last().id))
+    }
+
+    @Test
+    fun `TD4 making a packing item a to-do drops its quantity and undo restores type, place and quantity`() = runTest {
+        val listId = listWithTodos()
+        val editor = editorFor(listId)
+
+        editor.onItemTypeChange(editor.idOf("A"), ItemType.TODO)
+        runCurrent()
+        assertThat(editor.todos()).containsExactly("T1", "T2", "A").inOrder()
+        assertThat(editor.unchecked()).containsExactly("B", "C").inOrder()
+        assertThat(lists.items(listId).single { it.text == "A" }.quantity).isNull()
+
+        editor.onUndo()
+        runCurrent()
+        assertThat(editor.todos()).containsExactly("T1", "T2").inOrder()
+        assertThat(editor.unchecked()).containsExactly("A", "B", "C").inOrder()
+        assertThat(lists.items(listId).single { it.text == "A" }.quantity).isEqualTo(2)
+
+        editor.onRedo()
+        runCurrent()
+        assertThat(editor.todos()).containsExactly("T1", "T2", "A").inOrder()
+    }
+
+    @Test
+    fun `TD4 making a to-do a packing item puts it at the top of the packing items`() = runTest {
+        val editor = editorFor(listWithTodos())
+
+        editor.onItemTypeChange(editor.idOf("T1"), ItemType.PACK)
+        runCurrent()
+
+        assertThat(editor.todos()).containsExactly("T2")
+        assertThat(editor.unchecked()).containsExactly("T1", "A", "B", "C").inOrder()
+    }
+
+    @Test
+    fun `TD5 Enter in a to-do creates a to-do`() = runTest {
+        val editor = editorFor(listWithTodos())
+
+        editor.onItemTextChange(editor.idOf("T1"), "T1\nT3")
+        runCurrent()
+
+        assertThat(editor.todos()).containsExactly("T1", "T3", "T2").inOrder()
+    }
+
+    @Test
+    fun `TD6 moves and drags stay within the section`() = runTest {
+        val editor = editorFor(listWithTodos())
+
+        editor.onMoveItem(editor.idOf("C"), MoveDirection.TOP)
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("C", "A", "B").inOrder()
+
+        editor.onMoveItem(editor.idOf("T1"), MoveDirection.BOTTOM)
+        runCurrent()
+        assertThat(editor.todos()).containsExactly("T2", "T1").inOrder()
+
+        editor.onDragMove(editor.idOf("A"), editor.idOf("T2"))
+        editor.onDragStop()
+        runCurrent()
+        assertThat(editor.todos()).containsExactly("T2", "T1").inOrder()
+        assertThat(editor.unchecked()).containsExactly("C", "A", "B").inOrder()
+    }
+
+    @Test
+    fun `TD7 checked to-dos come first in the checked section`() = runTest {
+        val editor = editorFor(listWithTodos())
+
+        editor.onCheckedChange(editor.idOf("B"), true)
+        editor.onCheckedChange(editor.idOf("T2"), true)
+        runCurrent()
+
+        assertThat(editor.checked()).containsExactly("T2", "B").inOrder()
+        assertThat(editor.todos()).containsExactly("T1")
+    }
+
+    @Test
+    fun `TD8 to-dos take no quantity`() = runTest {
+        val listId = listWithTodos()
+        val editor = editorFor(listId)
+
+        editor.onQuantityChange(editor.idOf("T1"), QuantityRule.Fixed(3))
+        runCurrent()
+
+        assertThat(lists.items(listId).single { it.text == "T1" }.quantity).isNull()
+        assertThat(editor.uiState.value.canUndo).isFalse()
+    }
+
+    @Test
+    fun `TD12 save as template keeps the types`() = runTest {
+        val editor = editorFor(listWithTodos())
+
+        editor.onSaveAsTemplate()
+        runCurrent()
+
+        assertThat(templates.current.single().items.map { it.text to it.type })
+            .containsExactly(
+                "T1" to ItemType.TODO,
+                "T2" to ItemType.TODO,
+                "A" to ItemType.PACK,
+                "B" to ItemType.PACK,
+                "C" to ItemType.PACK,
+            ).inOrder()
+    }
+
+    @Test
+    fun `TD4 the template editor converts items too`() = runTest {
+        val templateId = templates.createWithItems("Abroad", listOf(NewTemplateItem("Adapter")))
+        val editor = editorFor(templateId, isTemplate = true)
+
+        editor.onItemTypeChange(editor.idOf("Adapter"), ItemType.TODO)
+        runCurrent()
+
+        assertThat(editor.todos()).containsExactly("Adapter")
+        assertThat(templates.current.single().items.single().type).isEqualTo(ItemType.TODO)
     }
 }

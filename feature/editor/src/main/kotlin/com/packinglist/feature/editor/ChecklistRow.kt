@@ -14,8 +14,11 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,8 +27,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -48,6 +53,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.QuantityLimits
 import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.ui.quantityRuleDescription
@@ -57,7 +63,8 @@ internal data class MoveActions(val canMoveUp: Boolean, val canMoveDown: Boolean
 
 /**
  * One checklist line: drag handle, checkbox (lists only), inline text field, quantity (Q-2, Q-3)
- * and, while focused, add-quantity and delete buttons (product spec E-20 – E-24, Q-4).
+ * and, while focused, add-quantity, item menu and delete buttons (product spec E-20 – E-24, Q-4,
+ * TD-4). To-dos have no quantity (TD-8).
  */
 @Composable
 internal fun ChecklistRow(
@@ -75,6 +82,7 @@ internal fun ChecklistRow(
     modifier: Modifier = Modifier,
     onQuantityClick: () -> Unit = {},
     onQuantityChange: (QuantityRule) -> Unit = {},
+    onTypeChange: () -> Unit = {},
     dragHandleModifier: Modifier? = null,
     isDragging: Boolean = false,
     moveActions: MoveActions? = null,
@@ -111,11 +119,21 @@ internal fun ChecklistRow(
                     modifier = Modifier.semantics { contentDescription = description },
                 )
             }
+            val typeLabel = stringResource(
+                if (item.type == ItemType.TODO) R.string.editor_make_packing_item else R.string.editor_make_todo,
+            )
             ItemTextField(
                 state = state,
                 isChecked = item.isChecked,
                 readOnly = readOnly,
                 moveActions = moveActions,
+                typeAction = if (readOnly) {
+                    null
+                } else {
+                    CustomAccessibilityAction(typeLabel) {
+                        onTypeChange().let { true }
+                    }
+                },
                 quantityActions = item.quantity?.takeIf { !readOnly }?.let { QuantityActions(it, onQuantityChange) },
                 onFocusChange = onFocusChange,
                 onBackspaceWhenEmpty = onBackspaceWhenEmpty,
@@ -129,12 +147,18 @@ internal fun ChecklistRow(
                 isFocused = isFocused,
                 onQuantityClick = onQuantityClick,
                 onDelete = onDelete,
+                typeLabel = typeLabel,
+                onTypeChange = onTypeChange,
             )
         }
     }
 }
 
-/** The quantity (or, while focused, a button to add one) and the focused item's delete button. */
+/**
+ * The quantity (or, while focused, a button to add one), and the focused item's menu and delete
+ * button. The quantity button and the menu are hidden for blank items: opening either takes focus,
+ * and a blank item is then discarded (E-13).
+ */
 @Composable
 private fun RowEnd(
     item: EditorItem,
@@ -142,20 +166,43 @@ private fun RowEnd(
     isFocused: Boolean,
     onQuantityClick: () -> Unit,
     onDelete: () -> Unit,
+    typeLabel: String,
+    onTypeChange: () -> Unit,
     modifier: Modifier = Modifier,
 ) = Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
     val quantity = item.quantity
+    val canOpenMenus = isFocused && editable && item.text.isNotBlank()
     if (quantity != null) {
         QuantityChip(quantity = quantity, isChecked = item.isChecked, onClick = onQuantityClick.takeIf { editable })
-    } else if (isFocused && editable && item.text.isNotBlank()) {
-        // Hidden for blank items: opening the sheet takes focus, and a blank item is then discarded (E-13).
+    } else if (canOpenMenus && item.type == ItemType.PACK) {
         IconButton(onClick = onQuantityClick) {
             Icon(Icons.Outlined.Numbers, contentDescription = stringResource(R.string.editor_add_quantity))
         }
     }
+    if (canOpenMenus) ItemMenu(typeLabel = typeLabel, onTypeChange = onTypeChange)
     if (isFocused && editable) {
         IconButton(onClick = onDelete) {
             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.editor_delete_item))
+        }
+    }
+}
+
+/** The focused item's menu (⋮): change its type (product spec TD-4). */
+@Composable
+private fun ItemMenu(typeLabel: String, onTypeChange: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.editor_item_options))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(typeLabel) },
+                onClick = {
+                    expanded = false
+                    onTypeChange()
+                },
+            )
         }
     }
 }
@@ -225,6 +272,7 @@ private fun ItemTextField(
     isChecked: Boolean,
     readOnly: Boolean,
     moveActions: MoveActions?,
+    typeAction: CustomAccessibilityAction?,
     quantityActions: QuantityActions?,
     onFocusChange: (Boolean) -> Unit,
     onBackspaceWhenEmpty: () -> Unit,
@@ -263,6 +311,7 @@ private fun ItemTextField(
                 handled
             }.semantics {
                 customActions = moveActions?.let(moveLabels::actionsFor).orEmpty() +
+                    listOfNotNull(typeAction) +
                     quantityActions?.actions(increaseLabel, decreaseLabel).orEmpty()
             },
         decorator = { innerTextField ->

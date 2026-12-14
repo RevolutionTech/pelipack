@@ -1,5 +1,6 @@
 package com.packinglist.feature.editor
 
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.TripDates
 import com.packinglist.feature.editor.undo.UndoKind
@@ -38,3 +39,18 @@ internal fun ChecklistStore.tripDatesStep(before: TripDates?, after: TripDates?)
     undo = { setTripDates(before) },
     redo = { setTripDates(after) },
 )
+
+/**
+ * Undo puts the type back, then the whole previous order (so the item returns exactly where it
+ * was) and the quantity a to-do dropped (product spec TD-4, TD-D5).
+ */
+internal fun ChecklistStore.typeStep(previousOrder: List<Long>, item: ChecklistItem, after: ItemType): UndoStep =
+    undoStep(
+        UndoKind.TYPE,
+        undo = {
+            setItemType(item.id, item.type)
+            setOrder(previousOrder)
+            if (item.quantity != null) setQuantity(item.id, item.quantity)
+        },
+        redo = { setItemType(item.id, after) },
+    )
