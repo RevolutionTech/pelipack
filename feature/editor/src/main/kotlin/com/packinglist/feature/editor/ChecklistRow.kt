@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,13 +48,16 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.packinglist.core.model.QuantityLimits
+import com.packinglist.core.model.QuantityRule
+import com.packinglist.core.ui.quantityRuleDescription
 
 /** Accessibility moves available for an item (E-33). */
 internal data class MoveActions(val canMoveUp: Boolean, val canMoveDown: Boolean, val onMove: (MoveDirection) -> Unit)
 
 /**
- * One checklist line: drag handle, checkbox (lists only), inline text field and, while focused,
- * a delete button (product spec E-20 – E-24).
+ * One checklist line: drag handle, checkbox (lists only), inline text field, quantity (Q-2, Q-3)
+ * and, while focused, add-quantity and delete buttons (product spec E-20 – E-24, Q-4).
  */
 @Composable
 internal fun ChecklistRow(
@@ -69,6 +73,8 @@ internal fun ChecklistRow(
     onDelete: () -> Unit,
     onConsumeFocusRequest: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onQuantityClick: () -> Unit = {},
+    onQuantityChange: (QuantityRule) -> Unit = {},
     dragHandleModifier: Modifier? = null,
     isDragging: Boolean = false,
     moveActions: MoveActions? = null,
@@ -95,7 +101,8 @@ internal fun ChecklistRow(
         ) {
             DragHandleSlot(showHandle = dragHandleModifier != null, modifier = dragHandleModifier ?: Modifier)
             if (showCheckbox) {
-                val description = item.text.ifBlank { stringResource(R.string.editor_item_hint) }
+                val text = item.text.ifBlank { stringResource(R.string.editor_item_hint) }
+                val description = item.quantity?.let { "$text, ${quantityRuleDescription(it)}" } ?: text
                 Checkbox(
                     checked = item.isChecked,
                     // Disabled rather than null when read-only, so TalkBack still announces checked or not (A-2).
@@ -109,17 +116,46 @@ internal fun ChecklistRow(
                 isChecked = item.isChecked,
                 readOnly = readOnly,
                 moveActions = moveActions,
+                quantityActions = item.quantity?.takeIf { !readOnly }?.let { QuantityActions(it, onQuantityChange) },
                 onFocusChange = onFocusChange,
                 onBackspaceWhenEmpty = onBackspaceWhenEmpty,
                 modifier = Modifier
                     .weight(1f)
                     .focusRequester(focusRequester),
             )
-            if (isFocused && !readOnly) {
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.editor_delete_item))
-                }
-            }
+            RowEnd(
+                item = item,
+                editable = !readOnly,
+                isFocused = isFocused,
+                onQuantityClick = onQuantityClick,
+                onDelete = onDelete,
+            )
+        }
+    }
+}
+
+/** The quantity (or, while focused, a button to add one) and the focused item's delete button. */
+@Composable
+private fun RowEnd(
+    item: EditorItem,
+    editable: Boolean,
+    isFocused: Boolean,
+    onQuantityClick: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) = Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+    val quantity = item.quantity
+    if (quantity != null) {
+        QuantityChip(quantity = quantity, isChecked = item.isChecked, onClick = onQuantityClick.takeIf { editable })
+    } else if (isFocused && editable && item.text.isNotBlank()) {
+        // Hidden for blank items: opening the sheet takes focus, and a blank item is then discarded (E-13).
+        IconButton(onClick = onQuantityClick) {
+            Icon(Icons.Outlined.Numbers, contentDescription = stringResource(R.string.editor_add_quantity))
+        }
+    }
+    if (isFocused && editable) {
+        IconButton(onClick = onDelete) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.editor_delete_item))
         }
     }
 }
@@ -189,11 +225,14 @@ private fun ItemTextField(
     isChecked: Boolean,
     readOnly: Boolean,
     moveActions: MoveActions?,
+    quantityActions: QuantityActions?,
     onFocusChange: (Boolean) -> Unit,
     onBackspaceWhenEmpty: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val moveLabels = MoveLabels.current()
+    val increaseLabel = stringResource(R.string.editor_quantity_increase)
+    val decreaseLabel = stringResource(R.string.editor_quantity_decrease)
     // onFocusChanged also fires once on first composition with "not focused". Report only real
     // changes: the ViewModel reads focus loss as "the user left this item" and discards it if blank
     // (E-13), which would delete every item just added before it could be focused.
@@ -223,7 +262,8 @@ private fun ItemTextField(
                 if (handled) onBackspaceWhenEmpty()
                 handled
             }.semantics {
-                if (moveActions != null) customActions = moveLabels.actionsFor(moveActions)
+                customActions = moveActions?.let(moveLabels::actionsFor).orEmpty() +
+                    quantityActions?.actions(increaseLabel, decreaseLabel).orEmpty()
             },
         decorator = { innerTextField ->
             Box {
@@ -238,6 +278,23 @@ private fun ItemTextField(
             }
         },
     )
+}
+
+/** TalkBack actions to change a quantity without opening the sheet (product spec Q-12). */
+internal data class QuantityActions(val quantity: QuantityRule, val onChange: (QuantityRule) -> Unit) {
+    fun actions(increase: String, decrease: String): List<CustomAccessibilityAction> = buildList {
+        val value = quantity.value
+        if (value <
+            QuantityLimits.MAX
+        ) {
+            add(CustomAccessibilityAction(increase) { onChange(quantity.withValue(value + 1)).let { true } })
+        }
+        if (value >
+            QuantityLimits.MIN
+        ) {
+            add(CustomAccessibilityAction(decrease) { onChange(quantity.withValue(value - 1)).let { true } })
+        }
+    }
 }
 
 /** Localized labels for the accessibility move actions. */

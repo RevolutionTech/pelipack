@@ -3,14 +3,21 @@ package com.packinglist.feature.editor
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.common.truth.Truth.assertThat
 import com.packinglist.core.designsystem.theme.PackingListTheme
+import com.packinglist.core.model.QuantityRule
+import com.packinglist.core.model.TripDates
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,5 +114,121 @@ class EditorScreenTest {
         composeRule.onNodeWithContentDescription("Towel").assertDoesNotExist()
         composeRule.onNodeWithText("Towel").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/editor_template.png")
+    }
+
+    private val withQuantities = state.copy(
+        uncheckedItems = listOf(
+            EditorItem(1, "Towel", false, QuantityRule.Fixed(2)),
+            EditorItem(2, "Sunscreen", false),
+        ),
+        checkedItems = listOf(EditorItem(3, "Swimsuit", true, QuantityRule.Fixed(3))),
+        tripDates = TripDates(LocalDate.of(2027, 6, 12), LocalDate.of(2027, 6, 14)),
+    )
+
+    @Test
+    fun `Q2 Q9 quantities follow item text and the trip dates show under the title`() {
+        show(withQuantities)
+
+        composeRule.onNodeWithText("×2").assertIsDisplayed()
+        composeRule.onNodeWithText("×3").assertIsDisplayed()
+        composeRule.onNodeWithText("2 days", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Towel, quantity 2").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/editor_list_quantities.png")
+    }
+
+    @Test
+    fun `Q4 the quantity sheet changes a list item's quantity`() {
+        var change: Pair<Long, QuantityRule?>? = null
+        show(withQuantities, EditorActions(onQuantityChange = { id, quantity -> change = id to quantity }))
+
+        composeRule.onNodeWithText("×2").performClick()
+        composeRule.onNodeWithText("Quantity of Towel").assertIsDisplayed()
+        composeRule.onNodeWithText("Per day").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Increase quantity").performClick()
+        composeRule.onNodeWithText("Done").performClick()
+        composeRule.waitForIdle()
+
+        assertThat(change).isEqualTo(1L to QuantityRule.Fixed(3))
+    }
+
+    @Test
+    fun `Q4 removing a quantity reports null`() {
+        var change: Pair<Long, QuantityRule?>? = 0L to null
+        show(withQuantities, EditorActions(onQuantityChange = { id, quantity -> change = id to quantity }))
+
+        composeRule.onNodeWithText("×3").performClick()
+        composeRule.onNodeWithText("Remove quantity").performClick()
+        composeRule.waitForIdle()
+
+        assertThat(change).isEqualTo(3L to null)
+    }
+
+    @Test
+    fun `Q3 a template item can switch to 1 per day with a typed maximum`() {
+        var change: Pair<Long, QuantityRule?>? = null
+        show(
+            state.copy(
+                isTemplate = true,
+                uncheckedItems = listOf(EditorItem(1, "Socks", false, QuantityRule.Fixed(2))),
+                checkedItems = emptyList(),
+            ),
+            EditorActions(onQuantityChange = { id, quantity -> change = id to quantity }),
+        )
+
+        composeRule.onNodeWithText("×2").performClick()
+        composeRule.onNodeWithText("Per day").performClick()
+        composeRule.onNode(hasSetTextAction() and hasText("7")).performTextReplacement("10")
+        composeRule.onNodeWithText("Done").performClick()
+        composeRule.waitForIdle()
+
+        assertThat(change).isEqualTo(1L to QuantityRule.PerDay(10))
+    }
+
+    @Test
+    fun `Q3 template rules show as 1 per day`() {
+        show(
+            state.copy(
+                isTemplate = true,
+                uncheckedItems = listOf(
+                    EditorItem(1, "Socks", false, QuantityRule.PerDay(7)),
+                    EditorItem(2, "Charger", false, QuantityRule.Fixed(1)),
+                    EditorItem(3, "Passport", false),
+                ),
+                checkedItems = emptyList(),
+            ),
+        )
+
+        composeRule.onNodeWithText("1 per day, max 7").assertIsDisplayed()
+        composeRule.onNodeWithText("×1").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/editor_template_quantities.png")
+    }
+
+    @Test
+    fun `Q4 the template quantity sheet`() {
+        composeRule.setContent {
+            PackingListTheme(dynamicColor = false) {
+                androidx.compose.material3.Surface {
+                    QuantitySheetContent(
+                        itemText = "Socks",
+                        initial = QuantityRule.PerDay(7),
+                        allowPerDay = true,
+                        onDone = {},
+                        onRemove = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("1 for each day of the trip, up to 7. Without trip dates, 1.").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/editor_quantity_sheet.png")
+    }
+
+    @Test
+    fun `Q11 archived lists show quantities without a way to change them`() {
+        show(withQuantities.copy(isArchived = true))
+
+        composeRule.onNodeWithText("×2").assertIsDisplayed()
+        composeRule.onNode(hasText("×2") and hasClickAction()).assertDoesNotExist()
+        composeRule.onNode(hasClickAction() and hasText("2 days", substring = true)).assertDoesNotExist()
     }
 }

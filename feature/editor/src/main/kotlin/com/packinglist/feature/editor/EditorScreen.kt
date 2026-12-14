@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -78,7 +79,11 @@ import com.packinglist.core.designsystem.component.ConfirmDialog
 import com.packinglist.core.designsystem.component.ReorderableRow
 import com.packinglist.core.designsystem.component.rememberReorderState
 import com.packinglist.core.model.ContentLimits
+import com.packinglist.core.model.QuantityRule
+import com.packinglist.core.model.TripDates
 import com.packinglist.core.ui.LocalSnackbarHostState
+import com.packinglist.core.ui.TripDatesPickerDialog
+import com.packinglist.core.ui.tripDatesLabel
 
 @Composable
 internal fun EditorRoute(
@@ -131,6 +136,8 @@ internal fun EditorRoute(
             onArchive = viewModel::onArchive,
             onUnarchive = viewModel::onUnarchive,
             onDelete = viewModel::onDelete,
+            onQuantityChange = viewModel::onQuantityChange,
+            onTripDatesChange = viewModel::onTripDatesChange,
         )
     }
     EditorScreen(uiState = uiState, actions = actions, modifier = modifier)
@@ -139,10 +146,16 @@ internal fun EditorRoute(
 @Composable
 fun EditorScreen(uiState: EditorUiState, actions: EditorActions, modifier: Modifier = Modifier) {
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    var showDatesPicker by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
         topBar = {
-            EditorTopBar(uiState = uiState, actions = actions, onRequestDelete = { showDeleteDialog = true })
+            EditorTopBar(
+                uiState = uiState,
+                actions = actions,
+                onRequestDelete = { showDeleteDialog = true },
+                onEditTripDates = { showDatesPicker = true },
+            )
         },
         snackbarHost = { SnackbarHost(LocalSnackbarHostState.current) },
     ) { padding ->
@@ -151,8 +164,23 @@ fun EditorScreen(uiState: EditorUiState, actions: EditorActions, modifier: Modif
                 CircularProgressIndicator()
             }
         } else {
-            EditorContent(uiState = uiState, actions = actions, contentPadding = padding)
+            EditorContent(
+                uiState = uiState,
+                actions = actions,
+                contentPadding = padding,
+                onEditTripDates = { showDatesPicker = true },
+            )
         }
+    }
+    if (showDatesPicker) {
+        TripDatesPickerDialog(
+            initial = uiState.tripDates,
+            onConfirm = {
+                showDatesPicker = false
+                actions.onTripDatesChange(it)
+            },
+            onDismiss = { showDatesPicker = false },
+        )
     }
     if (showDeleteDialog) {
         ConfirmDialog(
@@ -174,8 +202,20 @@ fun EditorScreen(uiState: EditorUiState, actions: EditorActions, modifier: Modif
 }
 
 @Composable
-private fun EditorContent(uiState: EditorUiState, actions: EditorActions, contentPadding: PaddingValues) {
+private fun EditorContent(
+    uiState: EditorUiState,
+    actions: EditorActions,
+    contentPadding: PaddingValues,
+    onEditTripDates: () -> Unit,
+) {
     val listState = rememberLazyListState()
+    var quantityItemId by rememberSaveable { mutableStateOf<Long?>(null) }
+    QuantitySheetHost(
+        uiState = uiState,
+        itemId = quantityItemId,
+        onQuantityChange = actions.onQuantityChange,
+        onDismiss = { quantityItemId = null },
+    )
     val reorderState = rememberReorderState(listState, actions.onDragMove)
     val readOnly = uiState.isReadOnly
     val showCheckbox = !uiState.isTemplate
@@ -185,7 +225,7 @@ private fun EditorContent(uiState: EditorUiState, actions: EditorActions, conten
         val target = uiState.focusRequest?.target as? FieldTarget.Item ?: return@LaunchedEffect
         val key: Any = target.id
         if (listState.layoutInfo.visibleItemsInfo.none { it.key == key }) {
-            val offset = if (readOnly) 2 else 1
+            val offset = rowsAboveItems(uiState)
             val index = uiState.uncheckedItems.indexOfFirst { it.id == target.id }
             if (index >= 0) listState.animateScrollToItem(index + offset)
         }
@@ -214,6 +254,12 @@ private fun EditorContent(uiState: EditorUiState, actions: EditorActions, conten
                 onConsumeFocusRequest = actions.onConsumeFocusRequest,
             )
         }
+        val tripDates = uiState.tripDates
+        if (!uiState.isTemplate && tripDates != null) {
+            item(key = "trip_dates") {
+                TripDatesLine(tripDates = tripDates, onClick = if (readOnly) null else onEditTripDates)
+            }
+        }
         val unchecked = uiState.uncheckedItems
         items(unchecked, key = { it.id }) { item ->
             val index = unchecked.indexOf(item)
@@ -230,6 +276,8 @@ private fun EditorContent(uiState: EditorUiState, actions: EditorActions, conten
                     onBackspaceWhenEmpty = { actions.onBackspaceInEmptyItem(item.id) },
                     onDelete = { actions.onDeleteItem(item.id) },
                     onConsumeFocusRequest = actions.onConsumeFocusRequest,
+                    onQuantityClick = { quantityItemId = item.id },
+                    onQuantityChange = { actions.onQuantityChange(item.id, it) },
                     dragHandleModifier = if (readOnly) null else Modifier.dragHandle(actions.onDragStop),
                     isDragging = isDragging,
                     moveActions = if (readOnly) {
@@ -270,6 +318,8 @@ private fun EditorContent(uiState: EditorUiState, actions: EditorActions, conten
                         onDelete = { actions.onDeleteItem(item.id) },
                         onConsumeFocusRequest = actions.onConsumeFocusRequest,
                         modifier = Modifier.animateItem(),
+                        onQuantityClick = { quantityItemId = item.id },
+                        onQuantityChange = { actions.onQuantityChange(item.id, it) },
                     )
                 }
             }
@@ -277,9 +327,37 @@ private fun EditorContent(uiState: EditorUiState, actions: EditorActions, conten
     }
 }
 
+/** The archived banner, the title and the trip dates line come before the first item. */
+private fun rowsAboveItems(uiState: EditorUiState): Int =
+    listOf(uiState.isArchived, true, !uiState.isTemplate && uiState.tripDates != null).count { it }
+
+/** Shows the quantity sheet for [itemId], if it is still there and the checklist is editable. */
+@Composable
+private fun QuantitySheetHost(
+    uiState: EditorUiState,
+    itemId: Long?,
+    onQuantityChange: (Long, QuantityRule?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val item = (uiState.uncheckedItems + uiState.checkedItems).firstOrNull { it.id == itemId }
+    if (item == null || uiState.isReadOnly) return
+    QuantitySheet(
+        itemText = item.text,
+        initial = item.quantity,
+        allowPerDay = uiState.isTemplate,
+        onApply = { onQuantityChange(item.id, it) },
+        onDismiss = onDismiss,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorTopBar(uiState: EditorUiState, actions: EditorActions, onRequestDelete: () -> Unit) {
+private fun EditorTopBar(
+    uiState: EditorUiState,
+    actions: EditorActions,
+    onRequestDelete: () -> Unit,
+    onEditTripDates: () -> Unit,
+) {
     var menuExpanded by remember { mutableStateOf(false) }
     TopAppBar(
         title = {},
@@ -323,6 +401,16 @@ private fun EditorTopBar(uiState: EditorUiState, actions: EditorActions, onReque
                                 R.string.editor_uncheck_all,
                                 close(actions.onUncheckAll),
                                 enabled = uiState.checkedItems.isNotEmpty(),
+                            )
+                            MenuItem(
+                                if (uiState.tripDates ==
+                                    null
+                                ) {
+                                    R.string.editor_add_trip_dates
+                                } else {
+                                    R.string.editor_change_trip_dates
+                                },
+                                close(onEditTripDates),
                             )
                             MenuItem(R.string.editor_save_as_template, close(actions.onSaveAsTemplate))
                             MenuItem(R.string.editor_duplicate, close(actions.onDuplicate))
@@ -401,6 +489,34 @@ private fun TitleField(
             }
         },
     )
+}
+
+/** The list's trip dates under its title (product spec Q-9, Q-9a). Read-only when archived. */
+@Composable
+private fun TripDatesLine(tripDates: TripDates, onClick: (() -> Unit)?) {
+    val clickModifier = onClick?.let {
+        Modifier.clickable(onClickLabel = stringResource(R.string.editor_change_trip_dates), onClick = it)
+    } ?: Modifier
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .then(clickModifier)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.DateRange,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = tripDatesLabel(tripDates),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable

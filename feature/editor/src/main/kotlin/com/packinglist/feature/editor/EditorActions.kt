@@ -1,6 +1,8 @@
 package com.packinglist.feature.editor
 
 import androidx.compose.runtime.Immutable
+import com.packinglist.core.model.QuantityRule
+import com.packinglist.core.model.TripDates
 
 /** Every user action the editor screen can send. Built once from the ViewModel. */
 @Immutable
@@ -29,4 +31,6 @@ class EditorActions(
     val onArchive: () -> Unit = {},
     val onUnarchive: () -> Unit = {},
     val onDelete: () -> Unit = {},
+    val onQuantityChange: (Long, QuantityRule?) -> Unit = { _, _ -> },
+    val onTripDatesChange: (TripDates?) -> Unit = {},
 )

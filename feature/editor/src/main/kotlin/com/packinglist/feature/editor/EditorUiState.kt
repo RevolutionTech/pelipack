@@ -1,6 +1,8 @@
 package com.packinglist.feature.editor
 
 import androidx.compose.runtime.Immutable
+import com.packinglist.core.model.QuantityRule
+import com.packinglist.core.model.TripDates
 
 @Immutable
 data class EditorUiState(
@@ -17,13 +19,16 @@ data class EditorUiState(
     val focusRequest: FocusRequest? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
+    /** Lists only (product spec Q-9, Q-9a). */
+    val tripDates: TripDates? = null,
 ) {
     /** Archived lists are read-only until unarchived (product spec A-2). */
     val isReadOnly: Boolean get() = isArchived
 }
 
+/** [quantity] is always [QuantityRule.Fixed] in a list; a template may also use per-day rules. */
 @Immutable
-data class EditorItem(val id: Long, val text: String, val isChecked: Boolean)
+data class EditorItem(val id: Long, val text: String, val isChecked: Boolean, val quantity: QuantityRule? = null)
 
 /** A text field in the editor. */
 sealed interface FieldTarget {

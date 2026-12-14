@@ -3,7 +3,9 @@ package com.packinglist.feature.editor
 import com.packinglist.core.data.repository.PackingListRepository
 import com.packinglist.core.data.repository.TemplateRepository
 import com.packinglist.core.model.ListItem
+import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.TemplateItem
+import com.packinglist.core.model.TripDates
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -13,9 +15,18 @@ internal data class Checklist(
     val items: List<ChecklistItem>,
     val isArchived: Boolean,
     val checkedSectionExpanded: Boolean,
+    /** Lists only (product spec Q-9). */
+    val tripDates: TripDates? = null,
 )
 
-internal data class ChecklistItem(val id: Long, val text: String, val isChecked: Boolean, val position: Int)
+/** A list item's quantity is always [QuantityRule.Fixed], so one type serves both editors. */
+internal data class ChecklistItem(
+    val id: Long,
+    val text: String,
+    val isChecked: Boolean,
+    val position: Int,
+    val quantity: QuantityRule? = null,
+)
 
 /**
  * Adapts a list or a template to one interface, so a single editor implements the Keep-style
@@ -45,6 +56,11 @@ internal interface ChecklistStore {
     suspend fun restoreItems(items: List<ChecklistItem>)
 
     suspend fun setCheckedSectionExpanded(expanded: Boolean)
+
+    suspend fun setQuantity(itemId: Long, quantity: QuantityRule?)
+
+    /** Lists only; never changes items (product spec Q-9a). */
+    suspend fun setTripDates(tripDates: TripDates?)
 }
 
 internal class ListChecklistStore(private val listId: Long, private val repository: PackingListRepository) :
@@ -53,9 +69,18 @@ internal class ListChecklistStore(private val listId: Long, private val reposito
         list?.let {
             Checklist(
                 title = it.name,
-                items = it.items.map { item -> ChecklistItem(item.id, item.text, item.isChecked, item.position) },
+                items = it.items.map { item ->
+                    ChecklistItem(
+                        id = item.id,
+                        text = item.text,
+                        isChecked = item.isChecked,
+                        position = item.position,
+                        quantity = item.quantity?.let(QuantityRule::Fixed),
+                    )
+                },
                 isArchived = it.isArchived,
                 checkedSectionExpanded = it.checkedSectionExpanded,
+                tripDates = it.tripDates,
             )
         }
     }
@@ -80,11 +105,19 @@ internal class ListChecklistStore(private val listId: Long, private val reposito
 
     override suspend fun deleteItems(itemIds: Set<Long>) = repository.deleteItems(listId, itemIds)
 
-    override suspend fun restoreItems(items: List<ChecklistItem>) =
-        repository.restoreItems(listId, items.map { ListItem(it.id, it.text, it.isChecked, it.position) })
+    override suspend fun restoreItems(items: List<ChecklistItem>) = repository.restoreItems(
+        listId,
+        items.map { ListItem(it.id, it.text, it.isChecked, it.position, it.quantity?.value) },
+    )
 
     override suspend fun setCheckedSectionExpanded(expanded: Boolean) =
         repository.setCheckedSectionExpanded(listId, expanded)
+
+    /** Lists keep a plain number, so a rule is stored as its value. */
+    override suspend fun setQuantity(itemId: Long, quantity: QuantityRule?) =
+        repository.setItemQuantity(itemId, quantity?.value)
+
+    override suspend fun setTripDates(tripDates: TripDates?) = repository.setTripDates(listId, tripDates)
 }
 
 internal class TemplateChecklistStore(private val templateId: Long, private val repository: TemplateRepository) :
@@ -93,7 +126,9 @@ internal class TemplateChecklistStore(private val templateId: Long, private val 
         template?.let {
             Checklist(
                 title = it.name,
-                items = it.items.map { item -> ChecklistItem(item.id, item.text, isChecked = false, item.position) },
+                items = it.items.map { item ->
+                    ChecklistItem(item.id, item.text, isChecked = false, item.position, item.quantity)
+                },
                 isArchived = false,
                 checkedSectionExpanded = false,
             )
@@ -122,7 +157,12 @@ internal class TemplateChecklistStore(private val templateId: Long, private val 
     override suspend fun deleteItems(itemIds: Set<Long>) = repository.deleteItems(templateId, itemIds)
 
     override suspend fun restoreItems(items: List<ChecklistItem>) =
-        repository.restoreItems(templateId, items.map { TemplateItem(it.id, it.text, it.position) })
+        repository.restoreItems(templateId, items.map { TemplateItem(it.id, it.text, it.position, it.quantity) })
 
     override suspend fun setCheckedSectionExpanded(expanded: Boolean) = Unit
+
+    override suspend fun setQuantity(itemId: Long, quantity: QuantityRule?) =
+        repository.setItemQuantity(itemId, quantity)
+
+    override suspend fun setTripDates(tripDates: TripDates?) = Unit
 }

@@ -7,6 +7,9 @@ import com.packinglist.core.data.di.ApplicationScope
 import com.packinglist.core.data.repository.PackingListRepository
 import com.packinglist.core.data.repository.TemplateRepository
 import com.packinglist.core.model.ContentLimits
+import com.packinglist.core.model.NewTemplateItem
+import com.packinglist.core.model.QuantityRule
+import com.packinglist.core.model.TripDates
 import com.packinglist.core.ui.SnackbarController
 import com.packinglist.core.ui.SnackbarRequest
 import com.packinglist.core.ui.UiText
@@ -219,7 +222,7 @@ class EditorViewModel @Inject constructor(
             closeOpenEdit()
             val ids = store.insertItems(afterItemId = null, texts = listOf(""))
             requestFocus(FieldTarget.Item(ids.single()), cursor = null)
-            val step = addItemsStep(ids)
+            val step = store.addItemsStep(ids, snapshot = ::snapshotItems)
             pushStep(step)
             pendingBlankAdd = ids.single() to step
         }
@@ -263,6 +266,31 @@ class EditorViewModel @Inject constructor(
         launchWrite { deleteItemLocked(itemId, showSnackbar = true) }
     }
 
+    /** Sets or removes an item's quantity (product spec Q-4, Q-5). */
+    fun onQuantityChange(itemId: Long, quantity: QuantityRule?) {
+        if (isReadOnly()) return
+        launchWrite {
+            closeOpenEdit()
+            val before = currentItems().firstOrNull { it.id == itemId }?.quantity
+            val after = if (isTemplate) quantity else quantity?.let { QuantityRule.Fixed(it.value) }
+            if (before == after) return@launchWrite
+            store.setQuantity(itemId, after)
+            pushStep(store.quantityStep(itemId, before, after))
+        }
+    }
+
+    /** Changes a list's trip dates. Items and quantities stay as they are (product spec Q-9a). */
+    fun onTripDatesChange(tripDates: TripDates?) {
+        if (isTemplate || isReadOnly()) return
+        launchWrite {
+            closeOpenEdit()
+            val before = checklist()?.tripDates
+            if (before == tripDates) return@launchWrite
+            store.setTripDates(tripDates)
+            pushStep(store.tripDatesStep(before, tripDates))
+        }
+    }
+
     fun onToggleCheckedSection() {
         val expanded = uiState.value.checkedSectionExpanded
         launchWrite { store.setCheckedSectionExpanded(!expanded) }
@@ -302,7 +330,7 @@ class EditorViewModel @Inject constructor(
         val previousOrder = dragStartOrder
         launchWrite {
             store.moveItem(moved, beforeId)
-            pushStep(reorderStep(previousOrder, moved, beforeId))
+            pushStep(store.reorderStep(previousOrder, moved, beforeId))
         }
     }
 
@@ -326,7 +354,7 @@ class EditorViewModel @Inject constructor(
             }
             val previousOrder = currentItems().map { it.id }
             store.moveItem(itemId, beforeId)
-            pushStep(reorderStep(previousOrder, itemId, beforeId))
+            pushStep(store.reorderStep(previousOrder, itemId, beforeId))
         }
     }
 
@@ -407,13 +435,16 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    /** E-42: a new template from all of the list's items, in order. */
+    /** E-42: a new template from all of the list's items, in order; quantities become fixed (Q-10). */
     fun onSaveAsTemplate() {
         if (isTemplate) return
         launchWrite {
             closeOpenEdit()
             flushTextLocked()
-            templates.create(currentText(FieldTarget.Title), currentItems().map { it.text })
+            templates.createWithItems(
+                currentText(FieldTarget.Title),
+                currentItems().map { NewTemplateItem(it.text, it.quantity) },
+            )
             snackbar.show(SnackbarRequest(UiText.Res(R.string.editor_template_saved)))
         }
     }
@@ -503,24 +534,6 @@ class EditorViewModel @Inject constructor(
         if (target == FieldTarget.Title) UndoKind.RENAME else UndoKind.EDIT_TEXT,
         undo = { setTextNow(target, before) },
         redo = { setTextNow(target, after) },
-    )
-
-    private fun addItemsStep(ids: List<Long>): UndoStep {
-        var removed: List<ChecklistItem> = emptyList()
-        return undoStep(
-            UndoKind.ADD_ITEMS,
-            undo = {
-                removed = snapshotItems(ids)
-                store.deleteItems(ids.toSet())
-            },
-            redo = { store.restoreItems(removed) },
-        )
-    }
-
-    private fun reorderStep(previousOrder: List<Long>, itemId: Long, beforeId: Long?) = undoStep(
-        UndoKind.REORDER,
-        undo = { store.setOrder(previousOrder) },
-        redo = { store.moveItem(itemId, beforeId) },
     )
 
     private suspend fun setTextNow(target: FieldTarget, text: String) {
@@ -632,7 +645,7 @@ class EditorViewModel @Inject constructor(
         if (source !is Source.Loaded) return EditorUiState(isTemplate = isTemplate)
         val checklist = source.checklist
             ?: return EditorUiState(isLoading = false, isMissing = true, isTemplate = isTemplate)
-        val items = checklist.items.map { EditorItem(it.id, drafts[it.id] ?: it.text, it.isChecked) }
+        val items = checklist.items.map { EditorItem(it.id, drafts[it.id] ?: it.text, it.isChecked, it.quantity) }
         var unchecked = items.filter { !it.isChecked }
         if (drag != null && drag.toSet() == unchecked.map { it.id }.toSet()) {
             val byId = unchecked.associateBy { it.id }
@@ -650,6 +663,7 @@ class EditorViewModel @Inject constructor(
             focusRequest = interaction.focus.request,
             canUndo = interaction.canUndo && !checklist.isArchived,
             canRedo = interaction.canRedo && !checklist.isArchived,
+            tripDates = checklist.tripDates,
         )
     }
 

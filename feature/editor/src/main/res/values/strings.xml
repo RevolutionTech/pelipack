@@ -31,6 +31,22 @@
         <item quantity="other">%d checked items</item>
     </plurals>
 
+    <!-- Quantities (product spec Q-4, Q-12) and trip dates (Q-9a) -->
+    <string name="editor_add_quantity">Add quantity</string>
+    <string name="editor_change_quantity">Change quantity</string>
+    <string name="editor_quantity_title">Quantity of %1$s</string>
+    <string name="editor_quantity_fixed">Fixed</string>
+    <string name="editor_quantity_per_day">Per day</string>
+    <string name="editor_quantity_label">Quantity</string>
+    <string name="editor_quantity_max_label">Maximum</string>
+    <string name="editor_quantity_per_day_hint">1 for each day of the trip, up to %1$d. Without trip dates, 1.</string>
+    <string name="editor_quantity_increase">Increase quantity</string>
+    <string name="editor_quantity_decrease">Decrease quantity</string>
+    <string name="editor_quantity_remove">Remove quantity</string>
+    <string name="editor_quantity_done">Done</string>
+    <string name="editor_add_trip_dates">Add trip dates</string>
+    <string name="editor_change_trip_dates">Change trip dates</string>
+
     <!-- Accessibility reorder actions -->
     <string name="editor_move_up">Move up</string>
     <string name="editor_move_down">Move down</string>

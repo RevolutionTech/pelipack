@@ -19,7 +19,8 @@ complexity:
   LongMethod:
     ignoreAnnotated: ['Composable']
   TooManyFunctions:
-    thresholdInClasses: 25
+    # ViewModels expose one public intent per user action (AGENTS.md, UDF); the editor has about 25.
+    thresholdInClasses: 30
     thresholdInFiles: 25
     # DAOs and repositories expose one function per query or write; splitting them would scatter one table's API.
     thresholdInInterfaces: 25
