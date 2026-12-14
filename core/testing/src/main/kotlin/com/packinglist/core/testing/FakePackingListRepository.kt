@@ -74,18 +74,21 @@ class FakePackingListRepository : PackingListRepository {
     override suspend fun setCheckedSectionExpanded(id: Long, expanded: Boolean) =
         edit(id, touch = false) { it.copy(checkedSectionExpanded = expanded) }
 
-    override suspend fun insertItems(listId: Long, afterItemId: Long?, texts: List<String>): List<Long> {
+    override suspend fun insertItems(listId: Long, afterItemId: Long?, texts: List<String>): List<Long> =
+        insert(listId, texts) { ids, newIds, checked -> ItemOrdering.insertAfter(ids, newIds, afterItemId, checked) }
+
+    override suspend fun insertItemsBefore(listId: Long, beforeItemId: Long, texts: List<String>): List<Long> =
+        insert(listId, texts) { ids, newIds, checked -> ItemOrdering.insertBefore(ids, newIds, beforeItemId, checked) }
+
+    private fun insert(
+        listId: Long,
+        texts: List<String>,
+        place: (List<Long>, List<Long>, Set<Long>) -> List<Long>,
+    ): List<Long> {
         val newItems = texts.map { ListItem(nextItemId++, it.trim(), isChecked = false, position = 0) }
         edit(listId) { list ->
-            val all = list.items + newItems
-            val order =
-                ItemOrdering.insertAfter(
-                    list.items.map { it.id },
-                    newItems.map { it.id },
-                    afterItemId,
-                    list.items.checkedIds(),
-                )
-            list.copy(items = all.inOrder(order))
+            val order = place(list.items.map { it.id }, newItems.map { it.id }, list.items.checkedIds())
+            list.copy(items = (list.items + newItems).inOrder(order))
         }
         return newItems.map { it.id }
     }

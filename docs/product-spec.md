@@ -107,7 +107,7 @@ The editor is a single scrolling screen: an editable **title**, the
 | ID | Requirement |
 |---|---|
 | E-10 | Tapping "+ Add item" MUST append a new empty unchecked item at the end of the unchecked items, focus it and show the keyboard. |
-| E-11 | Pressing Enter/Done in an item MUST insert a new empty item **directly below** it and move focus to it. If the cursor is mid-text, the text after the cursor MUST move into the new item, as in Keep. |
+| E-11 | Pressing Enter/Done in an item MUST insert a new empty item **directly below** it and move focus to it. If the cursor is mid-text, the text after the cursor MUST move into the new item, as in Keep. If the cursor is at the start of a non-empty item, the new empty item MUST open **directly above** it instead, and the cursor stays at the start of the item's text. |
 | E-12 | Pasting text that contains line breaks into an item MUST create one item per non-blank line. |
 | E-13 | Items whose text is blank when the editor is left or the item loses focus MUST be discarded. |
 | E-14 | In a new, empty list the title field MUST be focused automatically. |

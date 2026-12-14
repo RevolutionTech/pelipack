@@ -71,13 +71,23 @@ internal class OfflinePackingListRepository @Inject constructor(
 
     override suspend fun setCheckedSectionExpanded(id: Long, expanded: Boolean) = dao.setCheckedExpanded(id, expanded)
 
-    override suspend fun insertItems(listId: Long, afterItemId: Long?, texts: List<String>): List<Long> = transaction {
+    override suspend fun insertItems(listId: Long, afterItemId: Long?, texts: List<String>): List<Long> =
+        insert(listId, texts) { ids, newIds, checked -> ItemOrdering.insertAfter(ids, newIds, afterItemId, checked) }
+
+    override suspend fun insertItemsBefore(listId: Long, beforeItemId: Long, texts: List<String>): List<Long> =
+        insert(listId, texts) { ids, newIds, checked -> ItemOrdering.insertBefore(ids, newIds, beforeItemId, checked) }
+
+    /** Adds items, then writes the order that [place] computes from (current IDs, new IDs, checked IDs). */
+    private suspend fun insert(
+        listId: Long,
+        texts: List<String>,
+        place: (List<Long>, List<Long>, Set<Long>) -> List<Long>,
+    ): List<Long> = transaction {
         val items = dao.getItems(listId)
         val newIds = dao.insertItems(
             texts.map { ListItemEntity(listId = listId, text = it.normalizedItem(), position = items.size) },
         )
-        val order = ItemOrdering.insertAfter(items.map { it.id }, newIds, afterItemId, items.checkedIds())
-        writeOrder(order)
+        writeOrder(place(items.map { it.id }, newIds, items.checkedIds()))
         dao.touch(listId, clock.millis())
         newIds
     }

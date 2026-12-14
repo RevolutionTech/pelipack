@@ -48,10 +48,20 @@ class FakeTemplateRepository : TemplateRepository {
         all.filter { it.id != id }.mapIndexed { index, template -> template.copy(position = index) }
     }
 
-    override suspend fun insertItems(templateId: Long, afterItemId: Long?, texts: List<String>): List<Long> {
+    override suspend fun insertItems(templateId: Long, afterItemId: Long?, texts: List<String>): List<Long> =
+        insert(templateId, texts) { ids, newIds -> ItemOrdering.insertAfter(ids, newIds, afterItemId) }
+
+    override suspend fun insertItemsBefore(templateId: Long, beforeItemId: Long, texts: List<String>): List<Long> =
+        insert(templateId, texts) { ids, newIds -> ItemOrdering.insertBefore(ids, newIds, beforeItemId) }
+
+    private fun insert(
+        templateId: Long,
+        texts: List<String>,
+        place: (List<Long>, List<Long>) -> List<Long>,
+    ): List<Long> {
         val newItems = texts.map { TemplateItem(nextItemId++, it.trim(), 0) }
         edit(templateId) { template ->
-            val order = ItemOrdering.insertAfter(template.items.map { it.id }, newItems.map { it.id }, afterItemId)
+            val order = place(template.items.map { it.id }, newItems.map { it.id })
             template.copy(items = (template.items + newItems).inOrder(order))
         }
         return newItems.map { it.id }

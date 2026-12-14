@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- Enter at the start of an item created a line that vanished at once. It now opens an empty item above, with the cursor staying on the item's text.
 - "Add item" and Enter at the end of an item did nothing: the new empty item was discarded as soon as it appeared.
 - TalkBack read the "New list" and "New template" buttons without a label.
 - TalkBack did not announce whether items in an archived list were checked.

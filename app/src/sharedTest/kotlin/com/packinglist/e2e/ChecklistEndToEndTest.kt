@@ -103,6 +103,19 @@ class ChecklistEndToEndTest : EndToEndTest() {
     }
 
     @Test
+    fun e11_enterAtTheStartOfTheFirstItemOpensAnItemAbove() {
+        startList("Trip", "Socks", "Shorts")
+        robot.focusItemAtStart("Socks")
+
+        robot.typeInFocusedField("\n")
+        robot.eventuallyUnchecked("List item", "Socks", "Shorts")
+
+        robot.focusEmptyItem()
+        robot.typeInFocusedField("Passport")
+        robot.eventuallyUnchecked("Passport", "Socks", "Shorts")
+    }
+
+    @Test
     fun e22_e13_leavingTheEditorKeepsTypedTextAndDropsBlankItems() {
         startList("Trip", "Socks")
         robot.addItem("Passport")

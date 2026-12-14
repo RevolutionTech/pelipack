@@ -86,6 +86,19 @@ class OfflinePackingListRepositoryTest {
     }
 
     @Test
+    fun `E11 insertItemsBefore the first item puts it at the top and renumbers`() = runTest {
+        val id = repository.createList("Trip", listOf("A", "B"))
+        val a = repository.getList(id)!!.items.first().id
+
+        val newIds = repository.insertItemsBefore(id, beforeItemId = a, texts = listOf(""))
+
+        val items = repository.getList(id)!!.items
+        assertThat(items.map { it.text }).containsExactly("", "A", "B").inOrder()
+        assertThat(items.first().id).isEqualTo(newIds.single())
+        assertThat(items.map { it.position }).containsExactly(0, 1, 2).inOrder()
+    }
+
+    @Test
     fun `delete then restore brings items back with ids, state and positions`() = runTest {
         val id = repository.createList("Trip", listOf("A", "B", "C"))
         val b = repository.getList(id)!!.items[1]

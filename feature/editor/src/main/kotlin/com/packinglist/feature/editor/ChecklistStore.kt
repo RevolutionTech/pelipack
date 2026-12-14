@@ -28,6 +28,8 @@ internal interface ChecklistStore {
 
     suspend fun insertItems(afterItemId: Long?, texts: List<String>): List<Long>
 
+    suspend fun insertItemsBefore(beforeItemId: Long, texts: List<String>): List<Long>
+
     suspend fun updateItemText(itemId: Long, text: String)
 
     suspend fun setChecked(itemId: Long, checked: Boolean)
@@ -62,6 +64,9 @@ internal class ListChecklistStore(private val listId: Long, private val reposito
 
     override suspend fun insertItems(afterItemId: Long?, texts: List<String>) =
         repository.insertItems(listId, afterItemId, texts)
+
+    override suspend fun insertItemsBefore(beforeItemId: Long, texts: List<String>) =
+        repository.insertItemsBefore(listId, beforeItemId, texts)
 
     override suspend fun updateItemText(itemId: Long, text: String) = repository.updateItemText(itemId, text)
 
@@ -99,6 +104,9 @@ internal class TemplateChecklistStore(private val templateId: Long, private val 
 
     override suspend fun insertItems(afterItemId: Long?, texts: List<String>) =
         repository.insertItems(templateId, afterItemId, texts)
+
+    override suspend fun insertItemsBefore(beforeItemId: Long, texts: List<String>) =
+        repository.insertItemsBefore(templateId, beforeItemId, texts)
 
     override suspend fun updateItemText(itemId: Long, text: String) = repository.updateItemText(itemId, text)
 

@@ -147,7 +147,13 @@ private fun ItemTextSync(
         snapshotFlow { state.text.toString() }.collect { text ->
             if (text == currentItemText) return@collect
             currentOnTextChange(text)
-            if ('\n' in text) state.setTextAndPlaceCursorAtEnd(text.substringBefore('\n'))
+            if ('\n' in text) {
+                val split = LineSplit.of(text)
+                state.edit {
+                    replace(0, length, split.keptText)
+                    selection = TextRange(split.keptCursor)
+                }
+            }
         }
     }
     LaunchedEffect(focusRequest?.token) {

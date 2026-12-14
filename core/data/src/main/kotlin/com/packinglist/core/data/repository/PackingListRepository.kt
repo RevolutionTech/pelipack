@@ -31,6 +31,9 @@ interface PackingListRepository {
     /** Inserts after [afterItemId], or after the last unchecked item when null. Returns new IDs in order. */
     suspend fun insertItems(listId: Long, afterItemId: Long?, texts: List<String>): List<Long>
 
+    /** Inserts directly before [beforeItemId]. Returns new IDs in order. */
+    suspend fun insertItemsBefore(listId: Long, beforeItemId: Long, texts: List<String>): List<Long>
+
     suspend fun updateItemText(itemId: Long, text: String)
 
     suspend fun setChecked(itemId: Long, checked: Boolean)

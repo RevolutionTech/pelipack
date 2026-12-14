@@ -20,8 +20,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextRange
 
 /**
  * Drives the app the way a user does, through visible text and accessibility labels only. Tests
@@ -191,6 +193,21 @@ class PackingListRobot(private val rule: ComposeTestRule) {
     fun focusItem(text: String) {
         item(text).performClick()
         waitFor(isFocused() and hasText(text))
+    }
+
+    /** Taps into an item and moves the cursor to the start of its text. */
+    fun focusItemAtStart(text: String) {
+        focusItem(text)
+        item(text).performTextInputSelection(TextRange(0))
+        rule.waitForIdle()
+    }
+
+    /** Taps into the (only) empty item. */
+    fun focusEmptyItem() {
+        val empty = hasSetTextAction() and !isHeading() and hasEditableText("")
+        waitFor(empty)
+        rule.onNode(empty).performClick()
+        waitFor(empty and isFocused())
     }
 
     fun renameItem(from: String, to: String) {

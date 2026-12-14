@@ -60,17 +60,27 @@ internal class OfflineTemplateRepository @Inject constructor(
     }
 
     override suspend fun insertItems(templateId: Long, afterItemId: Long?, texts: List<String>): List<Long> =
-        transaction {
-            val items = dao.getItems(templateId)
-            val newIds = dao.insertItems(
-                texts.map {
-                    TemplateItemEntity(templateId = templateId, text = it.normalizedItem(), position = items.size)
-                },
-            )
-            writeOrder(ItemOrdering.insertAfter(items.map { it.id }, newIds, afterItemId))
-            dao.touch(templateId, clock.millis())
-            newIds
-        }
+        insert(templateId, texts) { ids, newIds -> ItemOrdering.insertAfter(ids, newIds, afterItemId) }
+
+    override suspend fun insertItemsBefore(templateId: Long, beforeItemId: Long, texts: List<String>): List<Long> =
+        insert(templateId, texts) { ids, newIds -> ItemOrdering.insertBefore(ids, newIds, beforeItemId) }
+
+    /** Adds items, then writes the order that [place] computes from (current IDs, new IDs). */
+    private suspend fun insert(
+        templateId: Long,
+        texts: List<String>,
+        place: (List<Long>, List<Long>) -> List<Long>,
+    ): List<Long> = transaction {
+        val items = dao.getItems(templateId)
+        val newIds = dao.insertItems(
+            texts.map {
+                TemplateItemEntity(templateId = templateId, text = it.normalizedItem(), position = items.size)
+            },
+        )
+        writeOrder(place(items.map { it.id }, newIds))
+        dao.touch(templateId, clock.millis())
+        newIds
+    }
 
     override suspend fun updateItemText(itemId: Long, text: String) = transaction {
         val templateId = dao.templateIdOf(itemId) ?: return@transaction

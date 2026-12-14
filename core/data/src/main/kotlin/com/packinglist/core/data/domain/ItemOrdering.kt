@@ -37,6 +37,21 @@ object ItemOrdering {
     }
 
     /**
+     * Inserts [newIds] directly before [beforeId], e.g. Enter at the start of an item (E-11). When
+     * [beforeId] is unknown they go directly after the last item that is not in [checked].
+     */
+    fun insertBefore(
+        order: List<Long>,
+        newIds: List<Long>,
+        beforeId: Long,
+        checked: Set<Long> = emptySet(),
+    ): List<Long> {
+        val base = order.filter { it !in newIds }
+        val index = base.indexOf(beforeId).takeIf { it >= 0 } ?: endOfUnchecked(base, checked)
+        return base.toMutableList().apply { addAll(index, newIds) }
+    }
+
+    /**
      * Puts previously removed items back at the positions they had, lowest position first, so an
      * undone delete restores the exact previous order.
      */

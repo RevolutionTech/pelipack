@@ -137,28 +137,29 @@ class EditorViewModel @Inject constructor(
         schedulePersist()
     }
 
-    /**
-     * Enter splits the item at the cursor (E-11); pasting several lines creates one item per
-     * non-blank line (E-12). The first line stays in this item.
-     */
+    /** Enter (E-11) or a multi-line paste (E-12) in an item; [LineSplit] decides the result. */
     private fun splitItem(itemId: Long, raw: String) {
         closeOpenEdit()
-        val lines = raw.split('\n')
-        val first = lines.first()
-        val isEnter = lines.size == 2
-        val newTexts = if (isEnter) listOf(lines[1]) else lines.drop(1).map { it.trim() }.filter { it.isNotEmpty() }
+        val split = LineSplit.of(raw)
+        val kept = split.keptText
         val target = FieldTarget.Item(itemId)
         val before = currentText(target)
-        itemDrafts.update { it + (itemId to first) }
+        itemDrafts.update { it + (itemId to kept) }
         dirtyItems -= itemId
         launchWrite {
-            store.updateItemText(itemId, first)
-            if (newTexts.isEmpty()) {
-                if (first != before) pushStep(textStep(target, before, first))
+            if (kept != before) store.updateItemText(itemId, kept)
+            if (split.newTexts.isEmpty()) {
+                if (kept != before) pushStep(textStep(target, before, kept))
                 return@launchWrite
             }
-            val newIds = store.insertItems(afterItemId = itemId, texts = newTexts)
-            requestFocus(FieldTarget.Item(newIds.last()), cursor = if (isEnter) 0 else null)
+            val newIds = if (split.insertAbove) {
+                // The item keeps its ID, text and focus, so earlier undo steps still point at it.
+                store.insertItemsBefore(beforeItemId = itemId, texts = split.newTexts)
+                    .also { requestFocus(target, cursor = 0) }
+            } else {
+                store.insertItems(afterItemId = itemId, texts = split.newTexts)
+                    .also { requestFocus(FieldTarget.Item(it.last()), cursor = if (split.isEnter) 0 else null) }
+            }
             var removed: List<ChecklistItem> = emptyList()
             val step = undoStep(
                 UndoKind.ADD_ITEMS,
@@ -168,12 +169,12 @@ class EditorViewModel @Inject constructor(
                     setTextNow(target, before)
                 },
                 redo = {
-                    setTextNow(target, first)
+                    setTextNow(target, kept)
                     store.restoreItems(removed)
                 },
             )
             pushStep(step)
-            if (isEnter && newTexts.single().isBlank()) pendingBlankAdd = newIds.single() to step
+            if (split.isEnter && split.newTexts.single().isBlank()) pendingBlankAdd = newIds.single() to step
         }
     }
 

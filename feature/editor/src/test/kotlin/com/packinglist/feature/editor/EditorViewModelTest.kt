@@ -131,6 +131,55 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun `E11 Enter at the start of the first item opens an empty item above it`() = runTest {
+        // Regression: the item was blanked, its text moved to a new item below, and the blank
+        // original was then discarded on focus loss, so the new line vanished at once.
+        val listId = lists.createList("Trip", listOf("Socks", "Hat"))
+        val editor = editorFor(listId)
+        val socks = editor.idOf("Socks")
+        editor.onItemFocusChange(socks, focused = true)
+
+        editor.onItemTextChange(socks, "\nSocks")
+        runCurrent()
+
+        assertThat(editor.unchecked()).containsExactly("", "Socks", "Hat").inOrder()
+        assertThat(editor.idOf("Socks")).isEqualTo(socks)
+        val request = checkNotNull(editor.uiState.value.focusRequest)
+        assertThat(request.target).isEqualTo(FieldTarget.Item(socks))
+        assertThat(request.cursor).isEqualTo(0)
+
+        // The empty item stays until the user leaves it blank; typing into it fills it in.
+        val blank = editor.uiState.value.uncheckedItems.first().id
+        editor.onItemFocusChange(blank, focused = true)
+        editor.onItemTextChange(blank, "Passport")
+        editor.onItemFocusChange(blank, focused = false)
+        runCurrent()
+        assertThat(lists.items(listId).map { it.text }).containsExactly("Passport", "Socks", "Hat").inOrder()
+
+        // One Undo removes the new item together with what was typed into it (scenario 4 rule).
+        editor.onUndo()
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("Socks", "Hat").inOrder()
+    }
+
+    @Test
+    fun `E11 Enter at the start keeps the item's identity for earlier undo steps`() = runTest {
+        val listId = lists.createList("Trip", listOf("Socks", "Hat"))
+        val editor = editorFor(listId)
+        editor.onCheckedChange(editor.idOf("Hat"), true)
+        editor.onCheckedChange(editor.idOf("Hat"), false)
+        val hat = editor.idOf("Hat")
+
+        editor.onItemTextChange(hat, "\nHat")
+        runCurrent()
+        editor.onUndo() // removes the empty item
+        editor.onUndo() // undoes "uncheck Hat"
+        runCurrent()
+
+        assertThat(editor.checked()).containsExactly("Hat")
+    }
+
+    @Test
     fun `E12 pasting several lines creates one item per non-blank line`() = runTest {
         val listId = lists.createList("Trip", listOf("Hat"))
         val editor = editorFor(listId)

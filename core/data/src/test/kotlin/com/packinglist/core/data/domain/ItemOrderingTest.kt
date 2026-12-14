@@ -32,6 +32,27 @@ class ItemOrderingTest {
     }
 
     @Test
+    fun `E11 insert before the first item puts new items at the top`() {
+        assertThat(
+            ItemOrdering.insertBefore(listOf(1L, 2L, 3L), newIds = listOf(9L), beforeId = 1),
+        ).containsExactly(9L, 1L, 2L, 3L).inOrder()
+    }
+
+    @Test
+    fun `insert before an item that follows a checked item goes directly before it`() {
+        assertThat(
+            ItemOrdering.insertBefore(listOf(1L, 2L, 3L), newIds = listOf(9L), beforeId = 3, checked = setOf(2L)),
+        ).containsExactly(1L, 2L, 9L, 3L).inOrder()
+    }
+
+    @Test
+    fun `insert before an unknown item falls back to after the last unchecked item`() {
+        assertThat(
+            ItemOrdering.insertBefore(listOf(1L, 2L), newIds = listOf(9L), beforeId = 42, checked = setOf(2L)),
+        ).containsExactly(1L, 9L, 2L).inOrder()
+    }
+
+    @Test
     fun `insert after an item puts new items directly below it`() {
         val order = ItemOrdering.insertAfter(listOf(1L, 2L, 3L), newIds = listOf(10L, 11L), afterId = 1)
         assertThat(order).containsExactly(1L, 10L, 11L, 2L, 3L).inOrder()

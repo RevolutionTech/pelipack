@@ -26,6 +26,9 @@ interface TemplateRepository {
 
     suspend fun insertItems(templateId: Long, afterItemId: Long?, texts: List<String>): List<Long>
 
+    /** Inserts directly before [beforeItemId]. Returns new IDs in order. */
+    suspend fun insertItemsBefore(templateId: Long, beforeItemId: Long, texts: List<String>): List<Long>
+
     suspend fun updateItemText(itemId: Long, text: String)
 
     suspend fun moveItem(templateId: Long, itemId: Long, beforeItemId: Long?)
