@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,10 +105,13 @@ fun ListsScreen(
         },
         floatingActionButton = {
             if (!uiState.isSelecting) {
+                val label = stringResource(R.string.lists_new_list)
                 ExtendedFloatingActionButton(
                     onClick = onNewList,
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.lists_new_list)) },
+                    text = { Text(label) },
+                    // Material 3 hides the label from accessibility (clearAndSetSemantics), so name the button here.
+                    modifier = Modifier.semantics { contentDescription = label },
                 )
             }
         },

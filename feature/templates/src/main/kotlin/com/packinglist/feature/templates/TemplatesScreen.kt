@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -85,10 +86,13 @@ fun TemplatesScreen(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.templates_title)) }) },
         floatingActionButton = {
             if (uiState.templates.isNotEmpty()) {
+                val label = stringResource(R.string.templates_new)
                 ExtendedFloatingActionButton(
                     onClick = onCreateTemplate,
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.templates_new)) },
+                    text = { Text(label) },
+                    // Material 3 hides the label from accessibility (clearAndSetSemantics), so name the button here.
+                    modifier = Modifier.semantics { contentDescription = label },
                 )
             }
         },

@@ -2,6 +2,7 @@ package com.packinglist.feature.editor
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -60,6 +61,21 @@ class EditorScreenTest {
     }
 
     @Test
+    fun `E13 showing items does not report them as unfocused`() {
+        // Regression: onFocusChanged's initial "not focused" event made the ViewModel discard
+        // every blank item as soon as it was added, so "Add item" did nothing.
+        val focusEvents = mutableListOf<Pair<Long, Boolean>>()
+        show(
+            state.copy(uncheckedItems = state.uncheckedItems + EditorItem(4, "", false)),
+            EditorActions(onItemFocusChange = { id, focused -> focusEvents += id to focused }),
+        )
+
+        composeRule.waitForIdle()
+
+        assertThat(focusEvents).isEmpty()
+    }
+
+    @Test
     fun `E51 undo and redo buttons follow the history`() {
         var undone = false
         show(state, EditorActions(onUndo = { undone = true }))
@@ -77,6 +93,8 @@ class EditorScreenTest {
         composeRule.onNodeWithText("This list is archived").assertIsDisplayed()
         composeRule.onNodeWithText("Unarchive").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Undo").assertDoesNotExist()
+        // Read-only checkboxes still expose their state to accessibility services.
+        composeRule.onNodeWithContentDescription("Swimsuit").assertIsOn().assertIsNotEnabled()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/editor_archived.png")
     }
 

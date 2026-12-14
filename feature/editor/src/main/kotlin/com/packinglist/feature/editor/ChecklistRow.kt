@@ -98,7 +98,8 @@ internal fun ChecklistRow(
                 val description = item.text.ifBlank { stringResource(R.string.editor_item_hint) }
                 Checkbox(
                     checked = item.isChecked,
-                    onCheckedChange = if (readOnly) null else onCheckedChange,
+                    // Disabled rather than null when read-only, so TalkBack still announces checked or not (A-2).
+                    onCheckedChange = onCheckedChange,
                     enabled = !readOnly,
                     modifier = Modifier.semantics { contentDescription = description },
                 )
@@ -187,6 +188,10 @@ private fun ItemTextField(
     modifier: Modifier = Modifier,
 ) {
     val moveLabels = MoveLabels.current()
+    // onFocusChanged also fires once on first composition with "not focused". Report only real
+    // changes: the ViewModel reads focus loss as "the user left this item" and discards it if blank
+    // (E-13), which would delete every item just added before it could be focused.
+    val hasFocus = remember { BooleanArray(1) }
     val textColor =
         if (isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
     BasicTextField(
@@ -200,7 +205,12 @@ private fun ItemTextField(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = modifier
             .padding(vertical = 12.dp, horizontal = 4.dp)
-            .onFocusChanged { onFocusChange(it.isFocused) }
+            .onFocusChanged {
+                if (it.isFocused != hasFocus[0]) {
+                    hasFocus[0] = it.isFocused
+                    onFocusChange(it.isFocused)
+                }
+            }
             .onPreviewKeyEvent { event ->
                 val isBackspace = event.type == KeyEventType.KeyDown && event.key == Key.Backspace
                 val handled = isBackspace && state.text.isEmpty() && !readOnly
