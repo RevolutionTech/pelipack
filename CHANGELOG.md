@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
+### Added
+- A Settings tab, with the app version.
+- Export to file: saves all lists (including archived ones) and templates as a readable JSON file wherever you choose, such as Downloads or Google Drive.
+- Import from file: shows what's in the file, then adds it to your data (with Undo) or replaces your data (after asking twice). Files that aren't Pelipack exports, are damaged or come from a newer version are refused without changing anything.
+
 ## [0.5.1] - 2026-12-14
 
 ### Changed

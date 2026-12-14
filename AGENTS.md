@@ -61,6 +61,7 @@ feature/lists        Lists screen + New list (template picker) sheet
 feature/editor       Checklist editor (incl. ChecklistRow, undo history), shared by lists and templates
 feature/templates    Templates screen
 feature/archive      Archive screen
+feature/settings     Settings screen: export and import as a JSON file, app version
 build-logic/         Convention plugins: put shared build config here, not in module build files
 ```
 

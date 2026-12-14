@@ -2,7 +2,8 @@
 
 An offline Android app for writing packing lists and checking items off as you
 pack. It has a Google Keep-style checklist and reusable templates you can
-combine when starting a new list.
+combine when starting a new list. Everything can be exported to a JSON file
+and imported again from the Settings tab.
 
 - Product spec: [docs/product-spec.md](docs/product-spec.md)
 - Technical spec: [docs/technical-spec.md](docs/technical-spec.md)

@@ -59,7 +59,8 @@ packing-list/
 │   ├── lists/                    # Lists screen + New list sheet
 │   ├── editor/                   # Shared checklist editor (list mode & template mode)
 │   ├── templates/                # Templates screen
-│   └── archive/                  # Archive screen
+│   ├── archive/                  # Archive screen
+│   └── settings/                 # Settings screen: export and import (§6.6), app version
 ├── baselineprofile/              # planned
 └── .github/workflows/ci.yml
 ```
@@ -239,7 +240,16 @@ interface TemplateRepository {
     suspend fun delete(id: Long)
     // item operations mirror PackingListRepository (insert/update/move/delete/restore)
 }
+
+interface DataTransferRepository {                      // §6.6
+    suspend fun export(): TransferFile                  // one transaction, so the snapshot is consistent
+    suspend fun import(file: TransferFile, mode: ImportMode): ImportResult  // Add | Replace, one transaction
+    suspend fun undoImport(result: ImportResult)        // deletes exactly the rows Add created
+}
 ```
+
+`AppInfo` (`versionName`) is an interface in `core:data`, bound in `app` from `BuildConfig`, the only
+module that sees it.
 
 ---
 
@@ -249,11 +259,12 @@ interface TemplateRepository {
 @Serializable data object ListsDestination
 @Serializable data object TemplatesDestination
 @Serializable data object ArchiveDestination
+@Serializable data object SettingsDestination
 // One editor for lists and templates; focusTitle is set for a new, empty checklist (E-14, T-3).
 @Serializable data class EditorDestination(val id: Long, val isTemplate: Boolean, val focusTitle: Boolean = false)
 ```
 
-- The three top-level routes keep their own back stacks (`saveState`/`restoreState`).
+- The four top-level routes keep their own back stacks (`saveState`/`restoreState`).
 - The New list sheet is a `ModalBottomSheet` owned by the Lists screen, not a destination. It creates the list through `CreateListFromTemplatesUseCase`, closes, then navigates to `EditorDestination(newId, isTemplate = false)`.
 - The editor reads its arguments from `SavedStateHandle` by name and talks to lists or templates through a small `ChecklistStore` adapter, so the same ViewModel serves both modes.
 - Snackbars that must outlive a screen (Archive from the editor, E-43) go through an app-level `SnackbarController` in `core:ui` that the root `Scaffold` observes.
@@ -363,6 +374,37 @@ class UndoHistory(private val capacity: Int = 50) {
 
 ---
 
+### 6.6 Export file format and import (S-2 – S-7)
+
+```json
+{
+    "format": "pelipack",
+    "formatVersion": 1,
+    "exportedAt": "2026-12-14T18:03:00Z",
+    "appVersion": "0.6.0",
+    "templates": [
+        { "name": "Essentials", "items": [
+            { "text": "Charge devices", "type": "todo" },
+            { "text": "Change of clothes", "quantity": { "perDay": true, "max": 7 } },
+            { "text": "Toothbrush", "quantity": { "count": 1 } } ] }
+    ],
+    "lists": [
+        { "name": "Lisbon", "createdAt": "2026-12-01T09:00:00Z", "updatedAt": "2026-12-10T21:15:00Z",
+          "tripDates": { "start": "2027-06-11", "end": "2027-06-13" },
+          "items": [ { "text": "Charge devices", "type": "todo" }, { "text": "Socks", "quantity": 2, "checked": true } ] },
+        { "name": "Ski week", "archivedAt": "2026-02-01T12:00:00Z", "checkedSectionExpanded": false, "items": [] }
+    ]
+}
+```
+
+- **Separate from the database** (ADR-0008). `core:data/transfer` holds `@Serializable` DTOs (`TransferFile` …) that mirror the JSON, and `OfflineDataTransferRepository` maps Room rows to and from them directly, so every stored field round-trips. Entities and domain models can change freely; only the mapper follows.
+- **Shape.** No database IDs; order is array order. List items are written in their global position order (ADR-0001), so to-dos come first and checked items keep their places. A list with `archivedAt` is archived. Times are ISO 8601 instants, trip dates ISO dates. A template item's quantity is a rule, a list item's a plain number (ADR-0005). Defaults (`type` `"pack"`, `checked` false, no quantity, `checkedSectionExpanded` true, nulls) are left out; `format` and `formatVersion` are always written (`@EncodeDefault`).
+- **Versioning.** `formatVersion` is bumped only for changes an older app can't read safely. Adding an optional field doesn't bump it: `ignoreUnknownKeys` makes older apps skip it. A new version adds a golden file next to `core/data/src/test/resources/transfer-v1.json`; never edit an existing one.
+- **`TransferCodec`** reads at most 10 MB, then parses to a `JsonElement` first, so errors can be told apart (`TransferError`): not JSON or no `"format": "pelipack"` → `NotPelipack` (text starting with `{` that fails to parse is a cut-off export → `Damaged`); `formatVersion` above 1 → `NewerVersion`; missing or below 1, or a structural error (missing `name` or `items`, wrong types) → `Damaged`.
+- **Import** runs in one `TransactionRunner` block. Replace first runs `DELETE FROM packing_list` and `DELETE FROM template` (items cascade). Templates are appended after `MAX(position)`; lists keep their times. Text is normalized like typed text (§5), blank items are dropped, and items are stably sorted to-dos first and numbered densely, so the ordering invariants (§6.1) hold whatever the file says. Values the app can't use become "no quantity", "no dates" or the import time (S-6), as when reading the database. No schema change.
+- **Files** are picked with `ActivityResultContracts.CreateDocument("application/json")` and `OpenDocument()` (accepting `application/json`, `text/plain` and `application/octet-stream`, since some providers mislabel `.json`). `feature:settings` opens them through `DocumentStreams` (a `ContentResolver` wrapper; output mode `"wt"` truncates) and `TransferFiles`, which runs on the injected `@IoDispatcher` and turns I/O, permission and format errors into one `TransferFailure`. No storage permission is needed (S-9).
+- **Undo for Add** is a `SnackbarRequest` whose action calls `undoImport(result)`, so it works after leaving the Settings tab.
+
 ## 7. UI implementation notes
 
 - `core:designsystem` provides `PackingListTheme` and the reorder wrapper (`rememberReorderState`, `ReorderableRow`, `dragHandle`/`longPressDragHandle`). Feature modules MUST NOT import `sh.calvin.reorderable` directly. `ChecklistRow` (drag handle, checkbox, text field, delete button) lives in `feature:editor`, its only user.
@@ -400,11 +442,12 @@ class UndoHistory(private val capacity: Int = 50) {
 | Level | Location | What |
 |---|---|---|
 | Unit (JVM) | `*/src/test` | Use cases, ordering algorithm (§6.1), ViewModels (with fake repositories from `core:testing`, `MainDispatcherRule`, Turbine). |
-| DAO / repository | `core:database/src/test` (Robolectric) or `androidTest` | Every DAO query; cascade deletes; `updated_at` bumps; transactions are atomic. |
+| DAO / repository | `core:database/src/test` and `core:data/src/test` (Robolectric) or `androidTest` | Every DAO query; cascade deletes; `updated_at` bumps; transactions are atomic. Export/import: round trip, Add + Undo, every value fix, and a failure part-way through leaving the database unchanged. |
+| File format | `core:data/src/test` | `TransferCodec` against the golden files, every error kind, unknown fields, the size cap. |
 | Migration | `core:database/src/test` (Robolectric, so `./gradlew test` and CI run it) | `MigrationTestHelper` for every schema version from 1 to current: build the old schema with real rows, migrate, validate, and read every row back through the DAOs. The exported schemas are test assets. |
 | UI (Compose) | `feature:*/src/test` (Robolectric) | Screen behavior from the acceptance scenarios: check/uncheck movement, Enter creates an item, Backspace deletes an empty one, uncheck all + undo, picker ordering. |
 | Screenshot | Roborazzi | Each screen in light, dark and 200% font. |
-| End-to-end | `app/src/sharedTest` (runs as Robolectric `test` and device `androidTest`) | The real app with Hilt and an on-disk Room database, fresh per test, driven through visible text and accessibility labels (`PackingListRobot`). Covers acceptance scenarios 1–4 and 6–8 plus key L-, N-, E-, T- and A- requirements. Scenario 5 (process death) needs a device and is not automated yet. |
+| End-to-end | `app/src/sharedTest` (runs as Robolectric `test` and device `androidTest`) | The real app with Hilt and an on-disk Room database, fresh per test, driven through visible text and accessibility labels (`PackingListRobot`). Covers acceptance scenarios 1–4, 6–8 and 17–19 plus key L-, N-, E-, T-, A- and S- requirements. The system file picker can't be driven in tests, so its answer is stubbed with Espresso-Intents (test-only dependency) pointing at a file in the app's cache directory. Scenario 5 (process death) needs a device and is not automated yet. |
 
 Rules:
 - Use **fakes, not mocks**, for repositories. Fakes live in `core:testing`.
@@ -439,3 +482,4 @@ Record significant decisions in `docs/adr/` using the short Nygard format
 - ADR-0005: Quantity rules are resolved when a list is created, not stored on lists.
 - ADR-0006: Item type as a column, with to-dos first in the one global order.
 - ADR-0007: Brand colors instead of dynamic color.
+- ADR-0008: A versioned export file format, separate from the database schema.

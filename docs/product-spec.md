@@ -54,6 +54,7 @@ phones, rail on larger screens):
 1. **Lists** (start destination): active lists.
 2. **Templates**: the user's templates, in template order.
 3. **Archive**: archived lists.
+4. **Settings**: export and import of all data as a file, and the app version (§4.8).
 
 Secondary screens:
 
@@ -67,6 +68,7 @@ Lists ──► List editor
 Templates ──► Template editor
   └─(FAB)► Template editor (new template)
 Archive ──► List editor (read-only)
+Settings ──► system file picker (export or import)
 ```
 
 ---
@@ -241,6 +243,24 @@ such as "Renew passport" or "Water the plants". To-dos come first, in lists and 
 | TD-12 | Types are kept by Duplicate (E-45, A-5), Save as template (E-42), Undo/Redo, and restore after delete (E-50). Archived lists show both sections read-only (A-2). |
 | TD-13 | TalkBack announces the section headings. Rows read as today: the heading says which section the user is in. |
 
+### 4.8 Settings: export and import
+
+Users can save all their data to a **JSON file** and load such a file back: to move to a new phone
+without Auto Backup, to keep their own backup, or to share templates with someone.
+
+| ID | Requirement |
+|---|---|
+| S-1 | A **Settings** tab, after Archive, shows a **Data** section with **Export to file** and **Import from file**, each with a one-line description, and an **About** section with the app name and version (D-21). |
+| S-2 | **Export to file** opens the system "save" picker with the suggested name `pelipack-<date>.json`. After the user picks a place, the app writes **all** lists (active and archived, with checked states, quantities, to-dos, trip dates, dates and whether the checked section is expanded) and templates (with quantity rules and to-dos) and shows "Exported 6 lists and 5 templates". Undo history is not exported. Cancelling the picker does nothing. |
+| S-3 | **Import from file** opens the system "open" picker. After the user picks a file, a dialog shows what it contains ("It has 4 lists, 2 archived lists and 5 templates.") and offers **Add to my data**, **Replace my data** and Cancel (D-22). Cancelling either step changes nothing. |
+| S-4 | **Add** keeps everything and adds the file's lists and templates. Lists or templates with the same name are kept side by side, not merged; importing the same file twice gives two copies. Added templates go after the existing ones; added lists keep their dates, so they sort among existing lists by last change (L-1). A snackbar offers **Undo**, which removes exactly what was imported (D-23). |
+| S-5 | **Replace** asks a second time ("Replace all lists and templates? … This can't be undone."), then replaces all lists and templates with the file's in one step. It can't be undone. |
+| S-6 | An import is **all or nothing**. A file that isn't a Pelipack export, is damaged or cut off, or comes from a newer format version changes nothing and says why ("This file isn't a Pelipack export.", "This file is damaged or incomplete.", "This file was made by a newer version of Pelipack. Update the app and try again."). Values the app can't use are fixed rather than refused: text over the limits (§5) is cut, blank items are dropped, an out-of-range quantity or unreadable rule becomes no quantity, to-dos lose any quantity, an unknown item type becomes a packing item, unreadable or reversed trip dates become no dates, and unreadable times become the import time. Unknown fields are ignored (D-24). |
+| S-7 | Exporting and then importing with Replace gives back the same lists and templates: names, items, order, checked states, quantities, quantity rules, to-do types, trip dates, archive state and dates. |
+| S-8 | Export and import show progress while they run and never block the screen. They work with 100 lists of 500 items (§5); files over 10 MB are refused as damaged. |
+| S-9 | The app still has no permissions and makes no network requests (§6): files are read and written only through the system picker. The user may pick a cloud folder there; that is the picker's network, not the app's. |
+| S-10 | TalkBack reads every row, heading, dialog and the progress indicator. |
+
 ---
 
 ## 5. Content rules and limits
@@ -256,6 +276,7 @@ such as "Renew passport" or "Water the plants". To-dos come first, in lists and 
 - No analytics or crash-reporting SDKs in v1.
 - Data MUST be included in Android Auto Backup / device-to-device transfer.
 - Deleting a list, template or item is permanent once its Undo window has passed.
+- Export (§4.8) writes a plain, readable JSON file where the user chooses. Pelipack never reads or writes a file the user didn't pick.
 
 ## 7. Cross-cutting requirements
 
@@ -315,6 +336,10 @@ dashed arc, on cream. Brand colors: navy `#142840`, coral `#FC6B5A`, cream `#F8F
 14. **Converting.** In that list the user makes "Passport" a to-do. It appears last in the To do section. Undo puts it back exactly where it was, after "Phone".
 15. **Checking a to-do.** The user checks "Check passport expiry". It moves to the checked section. The card says "1 of 4 done" and previews "Charge power bank" before "Phone" and "Passport".
 16. **Merge per type.** Two templates both have the to-do "Book taxi", and one has the packing item "Book taxi". The new list has one "Book taxi" to-do and one "Book taxi" packing item.
+17. **Export round trip.** The user has 3 lists (one archived, one with trip dates and quantities) and 4 templates with per-day rules and to-dos. They export, add another list, and import the file with Replace. Exactly the 3 lists and 4 templates are back as they were, including checked items and the archived list.
+18. **Add twice.** Importing the same file twice with Add gives two copies of each list and template. Undo after the second import removes only the second copies.
+19. **Wrong file.** The user picks a photo, or a JSON file from another app. A dialog says "This file isn't a Pelipack export." and nothing changes.
+20. **Newer file.** A file with `"formatVersion": 2` is refused with the "newer version" message.
 
 ## 9. Decisions and future ideas
 
@@ -342,6 +367,11 @@ dashed arc, on cream. Brand colors: navy `#142840`, coral `#FC6B5A`, cream `#F8F
 | D-18 | Which brand color leads? | Navy is primary and coral is the accent; coral text uses a darker coral tone, and quantities are coral text rather than coral chips so they don't compete with item text (B-4, B-5). |
 | D-19 | Launcher icon? | A simplified mark (pelican and suitcase, no dashes or plane), which reads at launcher size; the full logo appears where there is room (B-1, B-3). |
 | D-20 | Does the "Packing lists" title become "Pelipack"? Add a wordmark? | No and no: screen titles say what is on the screen, and the app name is under the icon. |
+| D-21 | Where do export and import live? | In a fourth tab, **Settings**, with the app version. Future settings go there too (S-1). |
+| D-22 | What does an import do with existing data? | The user chooses: **Add** (the default, keeps everything) or **Replace** (deletes everything first, after a second question) (S-3 – S-5). |
+| D-23 | Can an import be undone? | Add, yes, from the snackbar. Replace, no; that's why it asks twice (S-4, S-5). |
+| D-24 | How strict is the import? | Strict about structure (a missing name or items list refuses the file), lenient about values, which are fixed as the app does when reading its own database (S-6). |
+| D-25 | Export only some lists or templates? Encrypt the file? | Not now. Export is everything, as readable JSON. Sharing a single template is a likely follow-up and can reuse the format. |
 
 ### 9.2 Future ideas
 
