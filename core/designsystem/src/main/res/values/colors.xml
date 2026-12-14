@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Logo colors (design/logo/README.md). In dark theme the navy ink turns cream so the logo
+         stays visible on dark surfaces. Compose code uses the theme's color scheme, not these. -->
+    <color name="logo_ink">#FF142840</color>
+    <color name="logo_accent">#FFFC6B5A</color>
+    <!-- The window behind Compose and the splash screen: the color scheme's background (B-2). -->
+    <color name="brand_background">#FFF8F4EB</color>
+</resources>

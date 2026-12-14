@@ -11,7 +11,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.PackingList">
+        android:theme="@style/Theme.PackingList.Starting">
         <activity
             android:name=".MainActivity"
             android:exported="true"

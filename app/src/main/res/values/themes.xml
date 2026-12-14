@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Compose draws the UI; this theme only covers the window before Compose starts. -->
-    <style name="Theme.PackingList" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Compose draws the UI; this theme only covers the window before Compose starts. Its
+         background matches the color scheme, so there is no white flash (B-2). -->
+    <style name="Theme.PackingList" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/brand_background</item>
+    </style>
+
+    <!-- Launch theme: the splash screen on every Android version (core-splashscreen), then
+         Theme.PackingList once MainActivity installs it. -->
+    <style name="Theme.PackingList.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.PackingList</item>
+    </style>
 </resources>
