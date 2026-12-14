@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-14
+
 ### Fixed
 - Enter at the start of an item created a line that vanished at once. It now opens an empty item above, with the cursor staying on the item's text.
 - "Add item" and Enter at the end of an item did nothing: the new empty item was discarded as soon as it appeared.
@@ -13,6 +15,7 @@ All notable changes to this project are documented here. The format follows
 - TalkBack did not announce whether items in an archived list were checked.
 
 ### Added
+- Release builds are signed from a local, uncommitted key so updates install over the existing app and keep its data.
 - End-to-end tests covering the acceptance scenarios, runnable on the JVM and on devices.
 
 ## [0.1.0] - 2026-12-14

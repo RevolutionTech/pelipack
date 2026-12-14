@@ -16,3 +16,19 @@ combine when starting a new list.
 ```
 
 Requires the latest stable Android Studio and JDK 21 (the app targets JVM 17).
+
+## Release builds
+
+`./gradlew assembleRelease` signs the APK with the key named in a `keystore.properties` file at the
+repository root (gitignored, never commit it or the keystore):
+
+```
+storeFile=/absolute/path/to/packing-list.keystore
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+CI can set `PACKINGLIST_KEYSTORE`, `PACKINGLIST_KEYSTORE_PASSWORD`, `PACKINGLIST_KEY_ALIAS` and
+`PACKINGLIST_KEY_PASSWORD` instead. Always sign with the same key and raise `versionCode`: an APK signed
+with another key cannot update the installed app, and uninstalling it deletes the user's lists.

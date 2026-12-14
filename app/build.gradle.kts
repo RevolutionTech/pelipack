@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.packinglist.android.application)
     alias(libs.plugins.packinglist.hilt)
@@ -9,9 +11,29 @@ android {
 
     defaultConfig {
         applicationId = "com.packinglist"
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         testInstrumentationRunner = "com.packinglist.HiltTestRunner"
+    }
+
+    // Release signing comes from keystore.properties (gitignored) or environment variables, never from
+    // committed files. Every update must be signed with the same key as the installed app, or Android
+    // refuses it and the user must uninstall, losing their lists. Without a key, release stays unsigned.
+    val keystoreProperties = Properties().apply {
+        rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    }
+    fun signingValue(property: String, environmentVariable: String): String? =
+        keystoreProperties.getProperty(property) ?: providers.environmentVariable(environmentVariable).orNull
+    val releaseStoreFile = signingValue("storeFile", "PACKINGLIST_KEYSTORE")?.let { rootProject.file(it) }
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = signingValue("storePassword", "PACKINGLIST_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "PACKINGLIST_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "PACKINGLIST_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -22,7 +44,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Release signing is configured by CI from environment variables; never commit keys.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
