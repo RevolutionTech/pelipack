@@ -4,7 +4,7 @@ plugins {
     `kotlin-dsl`
 }
 
-group = "com.packinglist.buildlogic"
+group = "com.revolutiontech.pelipack.buildlogic"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -29,49 +29,49 @@ gradlePlugin {
     plugins {
         register("androidApplication") {
             id =
-                libs.plugins.packinglist.android.application
+                libs.plugins.pelipack.android.application
                     .get()
                     .pluginId
             implementationClass = "AndroidApplicationConventionPlugin"
         }
         register("androidLibrary") {
             id =
-                libs.plugins.packinglist.android.library
+                libs.plugins.pelipack.android.library
                     .get()
                     .pluginId
             implementationClass = "AndroidLibraryConventionPlugin"
         }
         register("androidLibraryCompose") {
             id =
-                libs.plugins.packinglist.android.compose
+                libs.plugins.pelipack.android.compose
                     .get()
                     .pluginId
             implementationClass = "AndroidLibraryComposeConventionPlugin"
         }
         register("androidFeature") {
             id =
-                libs.plugins.packinglist.android.feature
+                libs.plugins.pelipack.android.feature
                     .get()
                     .pluginId
             implementationClass = "AndroidFeatureConventionPlugin"
         }
         register("androidRoom") {
             id =
-                libs.plugins.packinglist.android.room
+                libs.plugins.pelipack.android.room
                     .get()
                     .pluginId
             implementationClass = "AndroidRoomConventionPlugin"
         }
         register("hilt") {
             id =
-                libs.plugins.packinglist.hilt
+                libs.plugins.pelipack.hilt
                     .get()
                     .pluginId
             implementationClass = "HiltConventionPlugin"
         }
         register("jvmLibrary") {
             id =
-                libs.plugins.packinglist.jvm.library
+                libs.plugins.pelipack.jvm.library
                     .get()
                     .pluginId
             implementationClass = "JvmLibraryConventionPlugin"

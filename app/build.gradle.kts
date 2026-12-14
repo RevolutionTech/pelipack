@@ -1,19 +1,19 @@
 import java.util.Properties
 
 plugins {
-    alias(libs.plugins.packinglist.android.application)
-    alias(libs.plugins.packinglist.hilt)
+    alias(libs.plugins.pelipack.android.application)
+    alias(libs.plugins.pelipack.hilt)
     alias(libs.plugins.kotlin.serialization)
 }
 
 android {
-    namespace = "com.packinglist"
+    namespace = "com.revolutiontech.pelipack"
 
     defaultConfig {
-        applicationId = "com.packinglist"
+        applicationId = "com.revolutiontech.pelipack"
         versionCode = 8
         versionName = "0.6.0"
-        testInstrumentationRunner = "com.packinglist.HiltTestRunner"
+        testInstrumentationRunner = "com.revolutiontech.pelipack.HiltTestRunner"
     }
 
     // Release signing comes from keystore.properties (gitignored) or environment variables, never from
@@ -24,14 +24,14 @@ android {
     }
     fun signingValue(property: String, environmentVariable: String): String? =
         keystoreProperties.getProperty(property) ?: providers.environmentVariable(environmentVariable).orNull
-    val releaseStoreFile = signingValue("storeFile", "PACKINGLIST_KEYSTORE")?.let { rootProject.file(it) }
+    val releaseStoreFile = signingValue("storeFile", "PELIPACK_KEYSTORE")?.let { rootProject.file(it) }
     signingConfigs {
         if (releaseStoreFile != null) {
             create("release") {
                 storeFile = releaseStoreFile
-                storePassword = signingValue("storePassword", "PACKINGLIST_KEYSTORE_PASSWORD")
-                keyAlias = signingValue("keyAlias", "PACKINGLIST_KEY_ALIAS")
-                keyPassword = signingValue("keyPassword", "PACKINGLIST_KEY_PASSWORD")
+                storePassword = signingValue("storePassword", "PELIPACK_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "PELIPACK_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "PELIPACK_KEY_PASSWORD")
             }
         }
     }

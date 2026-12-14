@@ -114,10 +114,10 @@ room = { id = "androidx.room", version.ref = "androidxRoom" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 
 # Convention plugins (defined in build-logic)
-packinglist-android-application = { id = "packinglist.android.application" }
-packinglist-android-feature = { id = "packinglist.android.feature" }
-packinglist-android-library = { id = "packinglist.android.library" }
-packinglist-android-compose = { id = "packinglist.android.library.compose" }
-packinglist-android-room = { id = "packinglist.android.room" }
-packinglist-hilt = { id = "packinglist.hilt" }
-packinglist-jvm-library = { id = "packinglist.jvm.library" }
+pelipack-android-application = { id = "pelipack.android.application" }
+pelipack-android-feature = { id = "pelipack.android.feature" }
+pelipack-android-library = { id = "pelipack.android.library" }
+pelipack-android-compose = { id = "pelipack.android.library.compose" }
+pelipack-android-room = { id = "pelipack.android.room" }
+pelipack-hilt = { id = "pelipack.hilt" }
+pelipack-jvm-library = { id = "pelipack.jvm.library" }

@@ -40,7 +40,7 @@ style:
 
 Compose:
   CompositionLocalAllowlist:
-    # The app-wide snackbar host, provided once in PackingListApp (tech spec §3.4).
+    # The app-wide snackbar host, provided once in PelipackApp (tech spec §3.4).
     allowedCompositionLocals: ['LocalSnackbarHostState']
   ModifierMissing:
     active: true

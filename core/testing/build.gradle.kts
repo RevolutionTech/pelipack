@@ -1,9 +1,9 @@
 plugins {
-    alias(libs.plugins.packinglist.android.library)
+    alias(libs.plugins.pelipack.android.library)
 }
 
 android {
-    namespace = "com.packinglist.core.testing"
+    namespace = "com.revolutiontech.pelipack.core.testing"
 }
 
 dependencies {

@@ -1,8 +1,8 @@
 import com.android.build.api.dsl.ApplicationExtension
-import com.packinglist.buildlogic.configureAndroidCommon
-import com.packinglist.buildlogic.configureCompose
-import com.packinglist.buildlogic.libs
-import com.packinglist.buildlogic.version
+import com.revolutiontech.pelipack.buildlogic.configureAndroidCommon
+import com.revolutiontech.pelipack.buildlogic.configureCompose
+import com.revolutiontech.pelipack.buildlogic.libs
+import com.revolutiontech.pelipack.buildlogic.version
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.apply

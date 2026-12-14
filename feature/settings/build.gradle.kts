@@ -1,9 +1,9 @@
 plugins {
-    alias(libs.plugins.packinglist.android.feature)
+    alias(libs.plugins.pelipack.android.feature)
 }
 
 android {
-    namespace = "com.packinglist.feature.settings"
+    namespace = "com.revolutiontech.pelipack.feature.settings"
 }
 
 dependencies {

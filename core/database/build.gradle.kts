@@ -1,11 +1,11 @@
 plugins {
-    alias(libs.plugins.packinglist.android.library)
-    alias(libs.plugins.packinglist.android.room)
-    alias(libs.plugins.packinglist.hilt)
+    alias(libs.plugins.pelipack.android.library)
+    alias(libs.plugins.pelipack.android.room)
+    alias(libs.plugins.pelipack.hilt)
 }
 
 android {
-    namespace = "com.packinglist.core.database"
+    namespace = "com.revolutiontech.pelipack.core.database"
 }
 
 dependencies {

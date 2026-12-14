@@ -1,9 +1,9 @@
 plugins {
-    alias(libs.plugins.packinglist.android.compose)
+    alias(libs.plugins.pelipack.android.compose)
 }
 
 android {
-    namespace = "com.packinglist.core.designsystem"
+    namespace = "com.revolutiontech.pelipack.core.designsystem"
 }
 
 dependencies {

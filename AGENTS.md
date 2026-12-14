@@ -110,7 +110,7 @@ build-logic/         Convention plugins: put shared build config here, not in mo
 - ViewModel tests use `MainDispatcherRule` and Turbine.
 - UI behavior from the product spec's acceptance scenarios (§8) is covered by Compose UI tests. Name tests after the requirement, for example `` `E40 uncheck all then undo restores checked states`() ``.
 - If you intentionally change UI, re-record the screenshots and mention it in the PR.
-- **End-to-end tests** live in `app/src/sharedTest` and run both on the JVM and on devices. They drive the real app only through visible text and accessibility labels, via `PackingListRobot`; when UI text changes, update the robot, not each test. Name them `requirementId_description` (no spaces: devices below API 30 reject them).
+- **End-to-end tests** live in `app/src/sharedTest` and run both on the JVM and on devices. They drive the real app only through visible text and accessibility labels, via `PelipackRobot`; when UI text changes, update the robot, not each test. Name them `requirementId_description` (no spaces: devices below API 30 reject them).
 
 ## Git and PR conventions
 

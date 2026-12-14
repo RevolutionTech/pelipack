@@ -1,6 +1,6 @@
-import com.packinglist.buildlogic.library
-import com.packinglist.buildlogic.libs
-import com.packinglist.buildlogic.pluginId
+import com.revolutiontech.pelipack.buildlogic.library
+import com.revolutiontech.pelipack.buildlogic.libs
+import com.revolutiontech.pelipack.buildlogic.pluginId
 import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project

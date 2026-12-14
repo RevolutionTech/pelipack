@@ -30,6 +30,6 @@ keyAlias=...
 keyPassword=...
 ```
 
-CI can set `PACKINGLIST_KEYSTORE`, `PACKINGLIST_KEYSTORE_PASSWORD`, `PACKINGLIST_KEY_ALIAS` and
-`PACKINGLIST_KEY_PASSWORD` instead. Always sign with the same key and raise `versionCode`: an APK signed
+CI can set `PELIPACK_KEYSTORE`, `PELIPACK_KEYSTORE_PASSWORD`, `PELIPACK_KEY_ALIAS` and
+`PELIPACK_KEY_PASSWORD` instead. Always sign with the same key and raise `versionCode`: an APK signed
 with another key cannot update the installed app, and uninstalling it deletes the user's lists.
