@@ -341,7 +341,8 @@ class UndoHistory(private val capacity: Int = 50) {
   3. `./gradlew test` (unit + Robolectric)
   4. `./gradlew verifyRoborazziDebug` (screenshot tests)
   5. `./gradlew assembleRelease` (builds with R8 to catch keep-rule problems)
-  6. Planned: instrumented tests on a Gradle Managed Device and baseline profile generation (nightly).
+  6. In a parallel `device-tests` job: the end-to-end tests on emulators at API 26 (minSdk) and API 35 (`./gradlew :app:connectedDebugAndroidTest`).
+  7. Planned: baseline profile generation (nightly).
 - Gradle configuration cache and build cache are enabled.
 
 ---

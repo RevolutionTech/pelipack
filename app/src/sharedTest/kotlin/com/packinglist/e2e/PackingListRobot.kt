@@ -248,7 +248,8 @@ class PackingListRobot(private val rule: ComposeTestRule) {
     data class Checklist(val unchecked: List<String>, val checked: List<String> = emptyList())
 
     companion object {
-        const val TIMEOUT_MS = 5_000L
+        // Generous for CI emulators; waits end as soon as their condition holds.
+        const val TIMEOUT_MS = 10_000L
 
         fun isToggleable() = SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)
 

@@ -34,7 +34,7 @@ Run from the repo root. Use the Gradle wrapper (`./gradlew`), never a system Gra
 | Unit + Robolectric tests | `./gradlew test` |
 | Single module tests | `./gradlew :feature:editor:testDebugUnitTest` |
 | End-to-end tests (JVM, Robolectric) | `./gradlew :app:testDebugUnitTest` |
-| End-to-end tests (device or emulator) | `./gradlew :app:connectedDebugAndroidTest` |
+| End-to-end tests (device or emulator) | `./gradlew :app:connectedDebugAndroidTest` (CI runs these on API 26 and 35) |
 | Screenshot tests (verify / re-record) | `./gradlew verifyRoborazziDebug` / `./gradlew recordRoborazziDebug` |
 | Release build (R8) | `./gradlew assembleRelease` |
 
