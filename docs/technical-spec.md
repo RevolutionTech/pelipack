@@ -1,4 +1,4 @@
-# Packing List — Technical Specification
+# Pelipack — Technical Specification
 
 Status: Draft v1 · Last updated: 2026-12-14
 
@@ -376,6 +376,7 @@ class UndoHistory(private val capacity: Int = 50) {
 ## 8. Build, tooling and CI
 
 - **Convention plugins** (`build-logic/convention`): `packinglist.android.application`, `.android.library`, `.android.library.compose`, `.android.feature` (applies library + compose + hilt + common feature deps), `.android.room`, `.hilt`, `.jvm.library`. Module build files should be a few lines each.
+- **App ID:** `com.packinglist`, from before the app was named Pelipack. It MUST NOT change: Android treats a new app ID as a different app, so users would get a second, empty app and their lists would stay in the old one. Kotlin packages and module names keep the old name too; renaming them changes nothing users see.
 - **Build types:** `debug` (applicationIdSuffix `.debug`) and `release` (R8 full mode, shrinkResources; baseline profile once the module exists). Release signing reads the key from a gitignored `keystore.properties` at the repository root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) or from the environment variables `PACKINGLIST_KEYSTORE`, `PACKINGLIST_KEYSTORE_PASSWORD`, `PACKINGLIST_KEY_ALIAS` and `PACKINGLIST_KEY_PASSWORD`; **never** from committed files. Without them the release APK is unsigned. Every release MUST be signed with the same key: Android refuses an update signed with another key, and the only way out is to uninstall, which deletes the user's data.
 - **Versioning:** `versionName` is semantic (`1.2.0`); `versionCode` increases with every release and never goes down. Keep `CHANGELOG.md` up to date.
 - **CI** (`.github/workflows/ci.yml`, on every PR and push to `main`):

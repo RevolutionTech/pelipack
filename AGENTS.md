@@ -5,7 +5,7 @@ repository. Read this file fully before making changes.
 
 ## Project
 
-**Packing List**: an offline Android app for writing packing lists and
+**Pelipack**: an offline Android app for writing packing lists and
 checking items off, with a Google Keep-style checklist editor and reusable,
 combinable templates.
 

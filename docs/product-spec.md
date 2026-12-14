@@ -1,4 +1,4 @@
-# Packing List — Product Specification
+# Pelipack — Product Specification
 
 Status: Draft v1 · Last updated: 2026-12-14
 
@@ -11,7 +11,7 @@ unless there's a good reason to skip it, **MAY** is optional.
 
 ## 1. Summary
 
-Packing List is an offline-first Android app for writing packing lists and
+Pelipack is an offline-first Android app for writing packing lists and
 checking items off while packing. The checklist editor behaves like a Google
 Keep checklist. Reusable **templates** (for example "Toiletries", "Beach",
 "Ski trip", "Baby") can be combined to start a new list in seconds.

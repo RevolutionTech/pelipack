@@ -21,7 +21,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "packing-list"
+rootProject.name = "pelipack"
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 

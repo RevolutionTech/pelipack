@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Packing List</string>
+    <string name="app_name">Pelipack</string>
     <string name="nav_lists">Lists</string>
     <string name="nav_templates">Templates</string>
     <string name="nav_archive">Archive</string>

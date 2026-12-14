@@ -1,4 +1,4 @@
-# Packing List
+# Pelipack
 
 An offline Android app for writing packing lists and checking items off as you
 pack. It has a Google Keep-style checklist and reusable templates you can
