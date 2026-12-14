@@ -47,4 +47,14 @@ class SeedTemplatesCallbackTest {
         val essentials = templates.first().items.sortedBy { it.position }.map { it.text }
         assertThat(essentials.take(2)).containsExactly("Phone", "Phone charger").inOrder()
     }
+
+    @Test
+    fun `Q13 Change of clothes is seeded as 1 per day up to 7, other items have no quantity`() = runTest {
+        val essentials = database.templateDao().getAll().minBy { it.template.position }.items
+
+        val clothes = essentials.single { it.text == "Change of clothes" }
+        assertThat(clothes.quantityKind).isEqualTo("PER_DAY")
+        assertThat(clothes.quantityValue).isEqualTo(7)
+        assertThat(essentials.filter { it.quantityKind != null }).containsExactly(clothes)
+    }
 }

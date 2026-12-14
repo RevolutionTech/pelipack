@@ -13,6 +13,18 @@
         <item>Toothpaste</item>
         <item>Change of clothes</item>
     </string-array>
+    <!-- Per-day maximum for each item above, or 0 for no quantity (product spec Q-13). Not translated. -->
+    <integer-array name="seed_template_essentials_per_day_max">
+        <item>0</item>
+        <item>0</item>
+        <item>0</item>
+        <item>0</item>
+        <item>0</item>
+        <item>0</item>
+        <item>0</item>
+        <item>0</item>
+        <item>7</item>
+    </integer-array>
 
     <string name="seed_template_work">Work</string>
     <string-array name="seed_template_work_items">

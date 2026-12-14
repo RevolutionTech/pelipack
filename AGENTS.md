@@ -100,7 +100,7 @@ build-logic/         Convention plugins: put shared build config here, not in mo
 2. Bump the DB `version`.
 3. Add an `AutoMigration` or a manual `Migration`. **Never** use `fallbackToDestructiveMigration`.
 4. Commit the generated schema JSON in `core/database/schemas/`.
-5. Add or extend the migration test in `core/database/src/androidTest` (create it with the first migration).
+5. Add or extend `MigrationTest` in `core/database/src/test`. It runs under Robolectric with `./gradlew test`, builds the old schema with real rows, and checks every row survives.
 
 ## Testing requirements
 

@@ -25,9 +25,9 @@ Keep checklist. Reusable **templates** (for example "Toiletries", "Beach",
 ### 1.2 Non-goals (v1)
 
 - Accounts, cloud sync, sharing or collaboration.
-- Reminders, due dates or trip dates.
+- Reminders or due dates. (Trip dates exist only to work out quantities; see §4.6.)
 - Template tags (for example *cold*, *international*). This is a candidate for a future iteration; see §9.
-- Quantities, categories or sections inside a list.
+- Categories or sections inside a list.
 - Wear OS, widgets, tablets-first layouts. The app MUST still work correctly on large screens (§7.4).
 
 ---
@@ -79,7 +79,7 @@ Archive ──► List editor (read-only)
 | L-1 | MUST show all active lists, ordered by most recently modified first. |
 | L-2 | Each list card MUST show the list name (or "Untitled list" if blank) and progress as "*n* of *m* packed", with a linear progress indicator. |
 | L-3 | A list where every item is checked (and *m* > 0) MUST show a "Packed" state, such as a check icon. |
-| L-4 | Cards SHOULD preview up to 3 unchecked items. |
+| L-4 | Cards SHOULD preview up to 3 unchecked items, with their quantities (Q-2), and the list's trip dates if it has them (Q-9). |
 | L-5 | Tapping a card MUST open the list editor. |
 | L-6 | A FAB labelled "New list" MUST start the new list flow (§4.4). |
 | L-7 | Long-pressing a card MUST enter selection mode. Selection mode MUST offer **Archive** and **Delete** for the selected lists. |
@@ -165,7 +165,7 @@ The editor is a single scrolling screen: an editable **title**, the
 | T-6 | A list created from a template is a **copy**. Later edits to, or deletion of, the template MUST NOT change existing lists. |
 | T-7 | Blank template names are shown as "Untitled template". |
 | T-8 | Empty state: explain what templates are ("Reusable groups of items, like *Toiletries* or *Camping gear*. Combine several when starting a new list."), with a "Create template" button. |
-| T-9 | On first launch the app SHOULD seed three example templates, in this order: **Essentials** (phone, phone charger, wallet, keys, ID, medication, toothbrush, toothpaste, change of clothes), **Work** (laptop, laptop charger, work badge, notebook, pen, headphones, business attire), **International** (passport, visa documents, travel adapter, foreign currency, travel insurance details, copies of documents). The user can edit or delete them. Seeding MUST happen only once. Seeded text comes from string resources so it can be localized. |
+| T-9 | On first launch the app SHOULD seed three example templates, in this order: **Essentials** (phone, phone charger, wallet, keys, ID, medication, toothbrush, toothpaste, change of clothes), **Work** (laptop, laptop charger, work badge, notebook, pen, headphones, business attire), **International** (passport, visa documents, travel adapter, foreign currency, travel insurance details, copies of documents). The user can edit or delete them. Seeding MUST happen only once. Seeded text comes from string resources so it can be localized. "Change of clothes" is seeded as 1 per day, up to 7 (Q-13). |
 
 ### 4.4 Creating a new list (template picker)
 
@@ -195,6 +195,29 @@ becomes a full-screen dialog on compact heights.
 | A-4 | **Delete permanently** MUST ask for confirmation. |
 | A-5 | Archived lists MUST offer **Duplicate as new list** (an unchecked copy, made active) so a past trip can be reused. *(SHOULD)* |
 | A-6 | Empty state: "Archived lists appear here". |
+
+### 4.6 Quantities and trip dates
+
+Items can carry a quantity ("Socks ×4"). In a template, a quantity is a **rule**: a fixed number, or
+**1 per day** up to a maximum. When a list is created, each rule becomes a plain number for that trip.
+
+| ID | Requirement |
+|---|---|
+| Q-1 | Any list or template item MAY have a quantity. Items without one look exactly as they did before quantities existed: most items, like a passport, need no number, and "no quantity" is not the same as "×1". |
+| Q-2 | A **list item's** quantity is a whole number from 1 to 99. It is shown after the text as "×n", struck through with the text when checked. |
+| Q-3 | A **template item's** quantity is either **Fixed** (1–99, shown "×n") or **Per day** with a maximum (1–99, shown "1 per day, max n"). The maximum is required and defaults to 7. |
+| Q-4 | Tapping an item's quantity, or the **Add quantity** button that the focused item shows when its text is not blank, MUST open a quantity sheet. It has a − / number / + stepper whose number can also be typed, **Done**, and **Remove quantity** when the item has one. In a template the sheet also offers **Fixed** or **Per day** (the number is then labelled "Maximum"). Text editing stays inline (E-20). |
+| Q-5 | Each change applied from the sheet (Done or Remove) is one **undoable step** (E-52). Dismissing the sheet changes nothing. |
+| Q-6 | The New list sheet MUST have an optional **trip dates** row that opens a date range picker. When set it shows the range and the day count ("12–14 Jun · 2 days") with a clear button. Picking only a start date makes a same-day trip. |
+| Q-7 | On creation, each item's quantity is: Fixed n → n; Per day with maximum m → min(days, m); none → none. **days** is the number of days from the start date to the end date, without counting both ends (Fri – Sun is 2 days), and at least 1; without dates it is **1**. |
+| Q-8 | Merging (N-7) keeps the first item's text and position and the **largest** quantity among the duplicates; any quantity beats none. |
+| Q-9 | A list with dates SHOULD show them under its title and on its list card. |
+| Q-9a | In the list editor, the user MUST be able to set, change or clear the trip dates (tap the dates line, or **Add trip dates** / **Change trip dates** in the overflow menu), using the same date range picker. This is an undoable step (E-52) and counts as a change to the list (L-1). It MUST NOT change any item or quantity. |
+| Q-10 | Quantities are kept by Duplicate (E-45, A-5, which also keep the dates), Undo/Redo (E-55), deleting and restoring an item (E-50), Enter-split (the original item keeps its quantity; new items have none) and **Save as template** (E-42), where a list quantity n becomes Fixed n. Pasted lines get no quantity. |
+| Q-11 | Archived lists show quantities and dates read-only (A-2). |
+| Q-12 | TalkBack reads the quantity with the item ("Socks, quantity 4"; "Socks" and "1 per day, maximum 7" in templates). An item with a quantity offers the custom actions **Increase quantity** and **Decrease quantity**; each is an undoable step. |
+| Q-13 | Seeded templates (T-9): "Change of clothes" in Essentials is **1 per day, max 7**, so new users see the feature. Existing installs keep their templates as they are. |
+| Q-14 | An item is checked as a whole: there is no "2 of 4 packed" state for one item. |
 
 ---
 
@@ -247,6 +270,10 @@ becomes a full-screen dialog on compact heights.
 6. **Archive round trip.** The user archives a list, it appears in Archive as read-only, they unarchive it, and it is back in Lists.
 7. **Duplicate merge.** Templates in order: Essentials = [Phone charger, Toothbrush], Toiletries = [toothbrush, Toothpaste]. Creating a list from both gives [Phone charger, Toothbrush, Toothpaste], and the picker summary says "3 items from 2 templates".
 8. **Template isolation.** The user creates a list from Toiletries, then renames an item in the Toiletries template. The list is unchanged.
+9. **Per-day quantity.** Template Essentials has "Socks: 1 per day, max 7" and "Charger ×1". The user creates a list for Fri 11 – Sun 13 Jun. The list shows "Socks ×2" and "Charger ×1". Without dates, or for a same-day trip, it shows "Socks ×1". A 10-day trip shows "Socks ×7".
+10. **Merged quantities.** Essentials has "Socks: 1 per day, max 7" and Beach has "socks ×5". A 2-day trip from both gives one "Socks ×5" item, in Essentials' position and spelling.
+11. **Quantities are copies.** After creating that list, the user changes the template to "Socks ×9". The list still shows ×5.
+12. **Editing dates.** The user changes the list's dates to Fri 11 – Fri 18 Jun. The dates line shows "7 days" and every quantity is unchanged. Undo restores the old dates.
 
 ## 9. Decisions and future ideas
 
@@ -258,6 +285,10 @@ becomes a full-screen dialog on compact heights.
 | D-2 | Should active lists be manually reorderable, like templates? | No: they are sorted by last modified (L-1). |
 | D-3 | Should archived lists be editable? | No: they are read-only until unarchived (A-2). |
 | D-4 | Should the list editor offer "Delete checked items"? | No: it is out of scope. |
+| D-5 | How are trip days counted? | From the start date to the end date without counting both ends: Fri – Sun is 2 days. A same-day trip, or no dates, is 1 day (Q-7). |
+| D-6 | Which quantity wins when duplicates are merged? | The largest; text and position still come from the first occurrence (Q-8). |
+| D-7 | Can trip dates change after a list is created? | Yes, but they never change its items: quantities are worked out once, at creation (Q-9a). |
+| D-8 | Can an item be partly packed? | No (Q-14). |
 
 ### 9.2 Future ideas
 
@@ -266,3 +297,5 @@ becomes a full-screen dialog on compact heights.
 | F-1 | **Template tags** (for example *cold*, *international*, *kids*), with filtering by tag in the Templates screen and New list sheet. | Future iteration. Keep the template schema easy to extend; a `template_tag` join table is the likely shape. |
 | F-2 | Import and export (JSON) for backup and sharing. | v2 candidate. |
 | F-3 | Home-screen widget showing the current list. | v2 candidate. |
+| F-4 | Quantity rates other than 1 per day ("2 per day"). | `template_item` would need one more column. |
+| F-5 | Reading quantities from typed text ("Socks x3"). | Not planned. |

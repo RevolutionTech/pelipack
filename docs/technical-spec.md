@@ -122,14 +122,30 @@ data class PackingList(
     val updatedAt: Instant,
     val archivedAt: Instant?,
 )
-data class ListItem(val id: Long, val text: String, val isChecked: Boolean, val position: Int)
+data class ListItem(val id: Long, val text: String, val isChecked: Boolean, val position: Int,
+                    val quantity: Int? = null)                 // null = no quantity (Q-1)
 
 data class Template(val id: Long, val name: String, val position: Int, val items: List<TemplateItem>)
-data class TemplateItem(val id: Long, val text: String, val position: Int)
+data class TemplateItem(val id: Long, val text: String, val position: Int,
+                        val quantity: QuantityRule? = null)
+
+/** Product spec §4.6. Resolved into a plain number when a list is created, never stored on lists. */
+sealed interface QuantityRule {
+    data class Fixed(val count: Int) : QuantityRule
+    data class PerDay(val max: Int) : QuantityRule      // 1 per day, up to max
+    fun resolve(days: Int): Int
+}
+
+/** Fri–Sun is 2 days; a same-day trip, like no dates, is 1 day (Q-7). */
+data class TripDates(val start: LocalDate, val end: LocalDate) { val days: Int }
 
 data class ListSummary(val id: Long, val name: String, val checkedCount: Int, val totalCount: Int,
-                       val previewItems: List<String>, val updatedAt: Instant, val archivedAt: Instant?)
+                       val previewItems: List<ItemPreview>, val updatedAt: Instant, val archivedAt: Instant?,
+                       val tripDates: TripDates?)
 ```
+
+`PackingList` also has `tripDates: TripDates?`. Quantities are limited to 1–99 (`QuantityLimits`).
+Dates are `java.time.LocalDate`, available from minSdk 26.
 
 Use `kotlin.time.Instant` (or `kotlinx-datetime`), with a `Clock` injected for tests.
 
@@ -143,6 +159,8 @@ packing_list
   updated_at       INTEGER NOT NULL
   archived_at      INTEGER NULL          -- null = active
   checked_expanded INTEGER NOT NULL DEFAULT 1
+  trip_start       INTEGER NULL          -- epoch day; both null = no dates (v2)
+  trip_end         INTEGER NULL          -- epoch day (v2)
   INDEX(archived_at, updated_at)
 
 list_item
@@ -151,6 +169,7 @@ list_item
   text        TEXT NOT NULL
   is_checked  INTEGER NOT NULL DEFAULT 0
   position    INTEGER NOT NULL          -- global order within the list (checked + unchecked)
+  quantity    INTEGER NULL              -- null = no quantity (v2)
   INDEX(list_id, position)
 
 template
@@ -164,13 +183,17 @@ template
 template_item
   id           INTEGER PK AUTOINCREMENT
   template_id  INTEGER NOT NULL REFERENCES template(id) ON DELETE CASCADE
-  text         TEXT NOT NULL
-  position     INTEGER NOT NULL
+  text           TEXT NOT NULL
+  position       INTEGER NOT NULL
+  quantity_kind  TEXT NULL             -- 'FIXED' | 'PER_DAY'; null = no quantity (v2)
+  quantity_value INTEGER NULL          -- the fixed count, or the per-day maximum (v2)
   INDEX(template_id, position)
 ```
 
 - `exportSchema = true`. Schemas are committed under `core/database/schemas/`.
 - Every schema change needs a version bump and an `AutoMigration`, or a manual `Migration` with a test (§9). **Destructive fallback is forbidden.**
+- **Version history.** 1: initial schema. 2: item quantities and trip dates, as nullable columns only (`AutoMigration(1, 2)`).
+- Quantity kinds are stored as stable strings, never enum ordinals. Values the mappers cannot read (an unknown kind, a value outside 1–99, a half-set or reversed date pair) read as "no quantity" or "no dates", so a bad row never crashes the app.
 - Any write to a list or its items updates `packing_list.updated_at` in the same transaction.
 - First-launch seeding (T-9) runs through a `RoomDatabase.Callback.onCreate`, so it can only happen once.
 
@@ -269,6 +292,12 @@ internal fun mergeKey(text: String): String =
     text.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
 ```
 
+With quantities (§4.6), the use case also takes optional `TripDates`, and
+`mergedItems(templates, days)` returns `NewListItem(text, quantity)`s: each
+template rule is resolved for the trip (Q-7), and duplicates keep the first
+text and position and the largest quantity (Q-8). The list stores the dates
+and plain numbers only, so later template edits never change it.
+
 The order comes from template order, never from selection order. Item text is
 copied, not referenced (T-6). The merge rule (N-7) lives only in `mergeKey`, and
 the New list sheet uses the same function for its live item count (N-4).
@@ -353,7 +382,7 @@ class UndoHistory(private val capacity: Int = 50) {
 |---|---|---|
 | Unit (JVM) | `*/src/test` | Use cases, ordering algorithm (§6.1), ViewModels (with fake repositories from `core:testing`, `MainDispatcherRule`, Turbine). |
 | DAO / repository | `core:database/src/test` (Robolectric) or `androidTest` | Every DAO query; cascade deletes; `updated_at` bumps; transactions are atomic. |
-| Migration | `core:database/src/androidTest` | `MigrationTestHelper` for every schema version from 1 to current. Starts with schema version 2. |
+| Migration | `core:database/src/test` (Robolectric, so `./gradlew test` and CI run it) | `MigrationTestHelper` for every schema version from 1 to current: build the old schema with real rows, migrate, validate, and read every row back through the DAOs. The exported schemas are test assets. |
 | UI (Compose) | `feature:*/src/test` (Robolectric) | Screen behavior from the acceptance scenarios: check/uncheck movement, Enter creates an item, Backspace deletes an empty one, uncheck all + undo, picker ordering. |
 | Screenshot | Roborazzi | Each screen in light, dark and 200% font. |
 | End-to-end | `app/src/sharedTest` (runs as Robolectric `test` and device `androidTest`) | The real app with Hilt and an on-disk Room database, fresh per test, driven through visible text and accessibility labels (`PackingListRobot`). Covers acceptance scenarios 1–4 and 6–8 plus key L-, N-, E-, T- and A- requirements. Scenario 5 (process death) needs a device and is not automated yet. |
@@ -388,3 +417,4 @@ Record significant decisions in `docs/adr/` using the short Nygard format
 - ADR-0002: Lists from templates are copies, not references (T-6).
 - ADR-0003: Shared editor module for lists and templates.
 - ADR-0004: Local-only storage with no network permission in v1.
+- ADR-0005: Quantity rules are resolved when a list is created, not stored on lists.

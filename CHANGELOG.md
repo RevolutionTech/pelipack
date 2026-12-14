@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
+### Added
+- Item quantities. List items can show "×3". Template items can have a fixed quantity or 1 per day up to a maximum.
+- Optional trip dates when creating a list: per-day quantities follow the trip length (Fri to Sun is 2 days; no dates is 1 day). When templates share an item, the largest quantity is kept.
+- Trip dates show under the list title and on list cards, and can be changed later without changing any items.
+- Quantity and date changes can be undone. TalkBack reads quantities and can increase or decrease them.
+- New installs: "Change of clothes" in Essentials is 1 per day, up to 7.
+
+### Changed
+- Database version 2. Updating keeps all existing lists and templates; their items start without quantities.
+
 ## [0.1.1] - 2026-12-14
 
 ### Fixed

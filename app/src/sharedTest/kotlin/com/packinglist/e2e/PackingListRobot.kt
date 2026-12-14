@@ -24,6 +24,8 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /**
  * Drives the app the way a user does, through visible text and accessibility labels only. Tests
@@ -39,7 +41,7 @@ class PackingListRobot(private val rule: ComposeTestRule) {
         rule.waitUntil(timeoutMs) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    fun waitForText(text: String) = waitFor(hasText(text))
+    fun waitForText(text: String, substring: Boolean = false) = waitFor(hasText(text, substring = substring))
 
     fun waitUntilGone(matcher: SemanticsMatcher) {
         rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
@@ -230,18 +232,82 @@ class PackingListRobot(private val rule: ComposeTestRule) {
 
     fun moveItem(item: String, label: String) = accessibilityAction(hasText(item) and hasSetTextAction(), label)
 
-    /** Item texts in screen order, split into unchecked and checked, read from their checkboxes. */
+    /**
+     * Item texts in screen order, split into unchecked and checked, read from their checkboxes.
+     * A checkbox reads "Socks, quantity 3"; the quantity is left out here, see [quantities].
+     */
     fun checklist(): Checklist {
-        val boxes = rule.onAllNodes(isToggleable() and hasAnyContentDescription()).fetchSemanticsNodes()
-            .sortedBy { it.positionInRoot.y }
-            .map { node ->
-                val text = node.config[SemanticsProperties.ContentDescription].single()
-                text to (node.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On)
-            }
+        val boxes = checkboxDescriptions().map { (description, checked) ->
+            description.replace(QUANTITY_SUFFIX, "") to checked
+        }
         return Checklist(
             unchecked = boxes.filterNot { it.second }.map { it.first },
             checked = boxes.filter { it.second }.map { it.first },
         )
+    }
+
+    /** Each list item's quantity, or null, read from what TalkBack says for its checkbox (Q-12). */
+    fun quantities(): Map<String, Int?> = checkboxDescriptions().associate { (description, _) ->
+        description.replace(QUANTITY_SUFFIX, "") to QUANTITY_SUFFIX.find(description)?.groupValues?.get(1)?.toInt()
+    }
+
+    fun eventuallyQuantities(vararg expected: Pair<String, Int?>) {
+        eventually("Expected quantities ${expected.toList()} but was ${quantities()}") {
+            val actual = quantities()
+            expected.all { (item, quantity) -> item in actual && actual[item] == quantity }
+        }
+    }
+
+    private fun checkboxDescriptions(): List<Pair<String, Boolean>> =
+        rule.onAllNodes(isToggleable() and hasAnyContentDescription()).fetchSemanticsNodes()
+            .sortedBy { it.positionInRoot.y }
+            .map { node ->
+                node.config[SemanticsProperties.ContentDescription].single() to
+                    (node.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On)
+            }
+
+    /**
+     * Sets the quantity of an item that has none yet: focus it, tap "Add quantity", type [quantity]
+     * and tap Done. With [perDay], a template item gets 1 per day up to [quantity] (Q-4).
+     */
+    fun addQuantity(item: String, quantity: Int, perDay: Boolean = false) {
+        focusItem(item)
+        tapIcon("Add quantity")
+        waitForText("Done")
+        if (perDay) tapButton("Per day")
+        setQuantityField(if (perDay) "Maximum" else "Quantity", quantity)
+        tapButton("Done")
+        waitUntilGone(hasText("Done"))
+    }
+
+    /** Opens the quantity sheet from a quantity shown as [label] (e.g. "×3") and sets [quantity]. */
+    fun changeQuantity(label: String, quantity: Int) {
+        rule.onNode(hasText(label) and hasClickAction()).performClick()
+        waitForText("Done")
+        setQuantityField("Quantity", quantity)
+        tapButton("Done")
+        waitUntilGone(hasText("Done"))
+    }
+
+    private fun setQuantityField(label: String, quantity: Int) {
+        rule.onNode(hasText(label) and hasSetTextAction()).performTextReplacement(quantity.toString())
+        rule.waitForIdle()
+    }
+
+    /**
+     * In an open date range picker, types [start] and [end] in its text input mode (replacing any
+     * dates already there) and confirms.
+     * Typing avoids scrolling through calendar months, which differs between devices.
+     */
+    fun pickTripDates(start: LocalDate, end: LocalDate) {
+        waitFor(hasContentDescription("Switch to text input mode"))
+        rule.onNode(hasContentDescription("Switch to text input mode") and hasClickAction()).performClick()
+        rule.waitForIdle()
+        rule.onNode(hasText("Start date", substring = true) and hasSetTextAction())
+            .performTextReplacement(start.format(PICKER_DIGITS))
+        rule.onNode(hasText("End date", substring = true) and hasSetTextAction())
+            .performTextReplacement(end.format(PICKER_DIGITS))
+        tapButton("OK")
     }
 
     /** The template editor has no checkboxes: its items are the editable fields below the title. */
@@ -267,6 +333,11 @@ class PackingListRobot(private val rule: ComposeTestRule) {
     companion object {
         // Generous for CI emulators; waits end as soon as their condition holds.
         const val TIMEOUT_MS = 10_000L
+
+        private val QUANTITY_SUFFIX = Regex(", quantity (\\d+)$")
+
+        /** The en-US date input takes digits only, month first: 06112027. */
+        private val PICKER_DIGITS = DateTimeFormatter.ofPattern("MMddyyyy")
 
         fun isToggleable() = SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)
 
