@@ -5,6 +5,7 @@ import android.content.res.Resources
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.packinglist.core.database.model.ItemTypeCode
 import com.packinglist.core.database.model.QuantityKind
 import java.time.Clock
 
@@ -29,7 +30,8 @@ internal class SeedTemplatesCallback(private val resources: Resources, private v
                     },
                 )
             val perDayMax = seed.perDayMax?.let(resources::getIntArray)
-            resources.getStringArray(seed.items).forEachIndexed { itemPosition, text ->
+            val todos = seed.todos?.let(resources::getStringArray).orEmpty()
+            todos.forEachIndexed { itemPosition, text ->
                 db.insert(
                     "template_item",
                     SQLiteDatabase.CONFLICT_ABORT,
@@ -37,7 +39,19 @@ internal class SeedTemplatesCallback(private val resources: Resources, private v
                         put("template_id", templateId)
                         put("text", text)
                         put("position", itemPosition)
-                        perDayMax?.getOrNull(itemPosition)?.takeIf { it > 0 }?.let { max ->
+                        put("type", ItemTypeCode.TODO)
+                    },
+                )
+            }
+            resources.getStringArray(seed.items).forEachIndexed { index, text ->
+                db.insert(
+                    "template_item",
+                    SQLiteDatabase.CONFLICT_ABORT,
+                    ContentValues().apply {
+                        put("template_id", templateId)
+                        put("text", text)
+                        put("position", todos.size + index)
+                        perDayMax?.getOrNull(index)?.takeIf { it > 0 }?.let { max ->
                             put("quantity_kind", QuantityKind.PER_DAY)
                             put("quantity_value", max)
                         }
@@ -47,8 +61,11 @@ internal class SeedTemplatesCallback(private val resources: Resources, private v
         }
     }
 
-    /** A seeded template; [perDayMax] gives each item's per-day maximum, 0 for no quantity (Q-13). */
-    private data class SeedTemplate(val name: Int, val items: Int, val perDayMax: Int? = null)
+    /**
+     * A seeded template; [perDayMax] gives each item's per-day maximum, 0 for no quantity (Q-13), and
+     * [todos] its to-dos (TD-D8).
+     */
+    private data class SeedTemplate(val name: Int, val items: Int, val perDayMax: Int? = null, val todos: Int? = null)
 
     private companion object {
         val SEED_TEMPLATES =
@@ -59,7 +76,11 @@ internal class SeedTemplatesCallback(private val resources: Resources, private v
                     R.array.seed_template_essentials_per_day_max,
                 ),
                 SeedTemplate(R.string.seed_template_work, R.array.seed_template_work_items),
-                SeedTemplate(R.string.seed_template_international, R.array.seed_template_international_items),
+                SeedTemplate(
+                    R.string.seed_template_international,
+                    R.array.seed_template_international_items,
+                    todos = R.array.seed_template_international_todos,
+                ),
             )
     }
 }

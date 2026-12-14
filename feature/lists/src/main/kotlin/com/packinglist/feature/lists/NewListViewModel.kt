@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.packinglist.core.data.domain.CreateListFromTemplatesUseCase
 import com.packinglist.core.data.domain.mergedItems
 import com.packinglist.core.data.repository.TemplateRepository
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.TripDates
 import com.packinglist.core.model.dayCount
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,8 +30,9 @@ data class NewListUiState(
     val isLoading: Boolean = true,
     /** Every template, in template order (N-1). */
     val templates: List<TemplateOption> = emptyList(),
-    /** Items the new list will have, after merging duplicates (N-4). */
+    /** Packing items the new list will have, after merging duplicates (N-4); to-dos are in [todoCount]. */
     val itemCount: Int = 0,
+    val todoCount: Int = 0,
     val selectedCount: Int = 0,
     /** The name used when the name field is left blank (N-3). */
     val defaultName: String = "",
@@ -63,10 +65,12 @@ class NewListViewModel @Inject constructor(
             val selectedIds = selectedArray.toSet()
             val selected = all.filter { it.id in selectedIds }
             val tripDates = days.toTripDates()
+            val merged = mergedItems(selected, tripDates.dayCount)
             NewListUiState(
                 isLoading = false,
                 templates = all.map { TemplateOption(it.id, it.name, it.items.size, it.id in selectedIds) },
-                itemCount = mergedItems(selected, tripDates.dayCount).size,
+                itemCount = merged.count { it.type == ItemType.PACK },
+                todoCount = merged.count { it.type == ItemType.TODO },
                 selectedCount = selected.size,
                 defaultName = selected.map { it.name.trim() }.filter { it.isNotEmpty() }.joinToString(" + "),
                 tripDates = tripDates,

@@ -38,6 +38,11 @@
     </string-array>
 
     <string name="seed_template_international">International</string>
+    <!-- To-dos, seeded before the items (product spec TD-D8). -->
+    <string-array name="seed_template_international_todos">
+        <item>Check passport expiry</item>
+        <item>Tell your bank you\'re travelling</item>
+    </string-array>
     <string-array name="seed_template_international_items">
         <item>Passport</item>
         <item>Visa documents</item>

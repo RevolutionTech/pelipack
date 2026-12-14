@@ -1,6 +1,7 @@
 package com.packinglist.core.data.domain
 
 import com.google.common.truth.Truth.assertThat
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.NewTemplateItem
 import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.TripDates
@@ -147,5 +148,41 @@ class CreateListFromTemplatesUseCaseTest {
         templates.setItemQuantity(templates.current.single().items.single().id, QuantityRule.Fixed(5))
 
         assertThat(lists.items(id).single().quantity).isEqualTo(2)
+    }
+
+    @Test
+    fun `TD9 to-dos come first, then template order, merged per type without quantities`() = runTest {
+        val a = templates.createWithItems(
+            "A",
+            listOf(
+                NewTemplateItem("Socks", QuantityRule.PerDay(5)),
+                NewTemplateItem("Passport", null, ItemType.TODO),
+                NewTemplateItem("Book taxi", null, ItemType.TODO),
+            ),
+        )
+        val b = templates.createWithItems(
+            "B",
+            listOf(
+                NewTemplateItem("book  TAXI", null, ItemType.TODO),
+                NewTemplateItem("Passport", QuantityRule.Fixed(1)),
+                NewTemplateItem("Pay deposit", null, ItemType.TODO),
+            ),
+        )
+
+        val id =
+            createList(
+                setOf(b, a),
+                name = "",
+                tripDates = TripDates(LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 20)),
+            )
+
+        assertThat(lists.items(id).map { Triple(it.text, it.type, it.quantity) })
+            .containsExactly(
+                Triple("Passport", ItemType.TODO, null),
+                Triple("Book taxi", ItemType.TODO, null),
+                Triple("Pay deposit", ItemType.TODO, null),
+                Triple("Socks", ItemType.PACK, 2),
+                Triple("Passport", ItemType.PACK, 1),
+            ).inOrder()
     }
 }

@@ -183,16 +183,7 @@ internal fun NewListContent(
                     if (uiState.selectedCount == 0) {
                         stringResource(R.string.lists_blank_list_summary)
                     } else {
-                        pluralStringResource(
-                            R.plurals.lists_items_from_templates,
-                            uiState.itemCount,
-                            uiState.itemCount,
-                            pluralStringResource(
-                                R.plurals.lists_template_count,
-                                uiState.selectedCount,
-                                uiState.selectedCount,
-                            ),
-                        )
+                        newListSummary(uiState)
                     },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -264,4 +255,18 @@ private fun TemplateOptionRow(option: TemplateOption, onToggle: () -> Unit) {
             )
         }
     }
+}
+
+/** "12 items and 2 to-dos from 2 templates"; either count is left out when zero (TD-10). */
+@Composable
+private fun newListSummary(uiState: NewListUiState): String {
+    val items = pluralStringResource(R.plurals.lists_item_count, uiState.itemCount, uiState.itemCount)
+    val todos = pluralStringResource(R.plurals.lists_todo_count, uiState.todoCount, uiState.todoCount)
+    val counts = when {
+        uiState.todoCount == 0 -> items
+        uiState.itemCount == 0 -> todos
+        else -> stringResource(R.string.lists_items_and_todos, items, todos)
+    }
+    val templates = pluralStringResource(R.plurals.lists_template_count, uiState.selectedCount, uiState.selectedCount)
+    return stringResource(R.string.lists_counts_from_templates, counts, templates)
 }

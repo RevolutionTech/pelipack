@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.packinglist.core.database.model.ItemTypeCode
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -56,5 +57,20 @@ class SeedTemplatesCallbackTest {
         assertThat(clothes.quantityKind).isEqualTo("PER_DAY")
         assertThat(clothes.quantityValue).isEqualTo(7)
         assertThat(essentials.filter { it.quantityKind != null }).containsExactly(clothes)
+    }
+
+    @Test
+    fun `TD-D8 International starts with two to-dos, other templates have none`() = runTest {
+        val templates = database.templateDao().getAll().sortedBy { it.template.position }
+
+        val international = templates.last().items.sortedBy { it.position }
+        assertThat(international.take(3).map { it.text to it.type })
+            .containsExactly(
+                "Check passport expiry" to ItemTypeCode.TODO,
+                "Tell your bank you're travelling" to ItemTypeCode.TODO,
+                "Passport" to ItemTypeCode.PACK,
+            ).inOrder()
+        assertThat(templates.dropLast(1).flatMap { it.items }.map { it.type }.distinct())
+            .containsExactly(ItemTypeCode.PACK)
     }
 }

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.packinglist.core.data.domain.CreateListFromTemplatesUseCase
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.NewTemplateItem
 import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.TripDates
@@ -68,6 +69,20 @@ class NewListViewModelTest {
 
         assertThat(viewModel.uiState.value.itemCount).isEqualTo(3)
         assertThat(viewModel.uiState.value.selectedCount).isEqualTo(2)
+    }
+
+    @Test
+    fun `TD10 summary counts packing items and to-dos separately`() = runTest {
+        val abroad = templates.createWithItems(
+            "Abroad",
+            listOf(NewTemplateItem("Adapter"), NewTemplateItem("Check passport", null, ItemType.TODO)),
+        )
+        val viewModel = newListViewModel()
+
+        viewModel.onToggleTemplate(abroad)
+
+        assertThat(viewModel.uiState.value.itemCount).isEqualTo(1)
+        assertThat(viewModel.uiState.value.todoCount).isEqualTo(1)
     }
 
     @Test
