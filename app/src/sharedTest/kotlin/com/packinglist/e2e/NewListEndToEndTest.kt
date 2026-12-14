@@ -18,18 +18,22 @@ class NewListEndToEndTest : EndToEndTest() {
         robot.waitForText("No packing lists yet")
 
         robot.openNewListSheet("International", "Essentials")
-        composeRule.onNodeWithText("15 items from 2 templates").assertIsDisplayed()
+        composeRule.onNodeWithText("15 items and 2 to-dos from 2 templates").assertIsDisplayed()
         robot.tapButton("Create")
 
         robot.waitFor(isHeading() and hasText("Essentials + International"))
-        robot.eventuallyUnchecked(
+        // To-dos come first, so the last items are below the screen: scroll through the list.
+        val expected = listOf(
             "Phone", "Phone charger", "Wallet", "Keys", "ID", "Medication", "Toothbrush", "Toothpaste",
             "Change of clothes", "Passport", "Visa documents", "Travel adapter", "Foreign currency",
             "Travel insurance details", "Copies of documents",
         )
+        robot.eventually("Expected unchecked $expected") { robot.allUnchecked() == expected }
+        robot.eventuallyTodos("Check passport expiry", "Tell your bank you're travelling")
 
         robot.back()
         robot.waitForText("0 of 15 packed")
+        robot.waitForText("2 to-dos left")
         robot.waitFor(hasText("Essentials + International") and hasClickAction())
     }
 

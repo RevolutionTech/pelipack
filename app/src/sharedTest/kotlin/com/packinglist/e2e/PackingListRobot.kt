@@ -9,6 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -19,10 +20,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextRange
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -177,6 +180,24 @@ class PackingListRobot(private val rule: ComposeTestRule) {
     /** Taps "Add item" and types [text] into the new, focused item. Lines become separate items. */
     fun addItem(text: String) {
         rule.onNode(hasText("Add item") and hasClickAction()).performClick()
+        typeIntoNewItem(text)
+    }
+
+    /**
+     * Adds a to-do with [text] (TD-3): from the overflow menu, or with [fromSection] from the To do
+     * section's "Add to-do" row, which exists once the list has a to-do.
+     */
+    fun addTodo(text: String, fromSection: Boolean = false) {
+        if (fromSection) rule.onNode(hasText("Add to-do") and hasClickAction()).performClick() else menu("Add to-do")
+        typeIntoNewItem(text)
+    }
+
+    /** Makes [item] a to-do, or a to-do a packing item, with its TalkBack action (TD-4). */
+    fun makeTodo(item: String) = accessibilityAction(hasText(item) and hasSetTextAction(), "Make to-do")
+
+    fun makePackingItem(item: String) = accessibilityAction(hasText(item) and hasSetTextAction(), "Make packing item")
+
+    private fun typeIntoNewItem(text: String) {
         val newItem = isFocused() and hasSetTextAction() and !isHeading() and hasEditableText("")
         waitFor(newItem)
         rule.onNode(newItem).performTextInput(text)
@@ -233,17 +254,53 @@ class PackingListRobot(private val rule: ComposeTestRule) {
     fun moveItem(item: String, label: String) = accessibilityAction(hasText(item) and hasSetTextAction(), label)
 
     /**
-     * Item texts in screen order, split into unchecked and checked, read from their checkboxes.
-     * A checkbox reads "Socks, quantity 3"; the quantity is left out here, see [quantities].
+     * Item texts in screen order, split into unchecked packing items, checked items and unchecked
+     * to-dos (the rows above the "Pack" heading, TD-2), read from their checkboxes. A checkbox reads
+     * "Socks, quantity 3"; the quantity is left out here, see [quantities].
      */
     fun checklist(): Checklist {
-        val boxes = checkboxDescriptions().map { (description, checked) ->
-            description.replace(QUANTITY_SUFFIX, "") to checked
+        val packTop = rule.onAllNodes(hasText("Pack") and isHeading() and !hasSetTextAction())
+            .fetchSemanticsNodes()
+            .firstOrNull()
+            ?.positionInRoot
+            ?.y
+        val boxes = checkboxNodes().map { (description, checked, y) ->
+            Triple(description.replace(QUANTITY_SUFFIX, ""), checked, packTop != null && y < packTop)
         }
         return Checklist(
-            unchecked = boxes.filterNot { it.second }.map { it.first },
+            unchecked = boxes.filter { !it.second && !it.third }.map { it.first },
             checked = boxes.filter { it.second }.map { it.first },
+            todos = boxes.filter { !it.second && it.third }.map { it.first },
         )
+    }
+
+    /**
+     * Every unchecked packing item in order, for lists taller than the screen: scrolls the editor
+     * from top to bottom collecting items, then back to the top. Item texts must be unique.
+     */
+    fun allUnchecked(): List<String> {
+        val list = rule.onNode(hasScrollToIndexAction())
+        list.performScrollToIndex(0)
+        rule.waitForIdle()
+        val seen = LinkedHashSet<String>()
+        var unchangedSwipes = 0
+        while (unchangedSwipes < 2) {
+            val before = seen.size
+            seen += checklist().unchecked
+            if (seen.size == before) unchangedSwipes++ else unchangedSwipes = 0
+            list.performTouchInput { swipeUp() }
+            rule.waitForIdle()
+        }
+        list.performScrollToIndex(0)
+        rule.waitForIdle()
+        return seen.toList()
+    }
+
+    /** Item texts in the To do section, unchecked only (TD-2). */
+    fun eventuallyTodos(vararg items: String) {
+        eventually("Expected to-dos ${items.toList()} but was ${checklist().todos}") {
+            checklist().todos == items.toList()
+        }
     }
 
     /** Each list item's quantity, or null, read from what TalkBack says for its checkbox (Q-12). */
@@ -259,11 +316,17 @@ class PackingListRobot(private val rule: ComposeTestRule) {
     }
 
     private fun checkboxDescriptions(): List<Pair<String, Boolean>> =
+        checkboxNodes().map { (description, checked, _) -> description to checked }
+
+    private fun checkboxNodes(): List<Triple<String, Boolean, Float>> =
         rule.onAllNodes(isToggleable() and hasAnyContentDescription()).fetchSemanticsNodes()
             .sortedBy { it.positionInRoot.y }
             .map { node ->
-                node.config[SemanticsProperties.ContentDescription].single() to
-                    (node.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On)
+                Triple(
+                    node.config[SemanticsProperties.ContentDescription].single(),
+                    node.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On,
+                    node.positionInRoot.y,
+                )
             }
 
     /**
@@ -328,7 +391,12 @@ class PackingListRobot(private val rule: ComposeTestRule) {
 
     fun countOf(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().size
 
-    data class Checklist(val unchecked: List<String>, val checked: List<String> = emptyList())
+    /** [unchecked] holds packing items only; unchecked to-dos are in [todos]. */
+    data class Checklist(
+        val unchecked: List<String>,
+        val checked: List<String> = emptyList(),
+        val todos: List<String> = emptyList(),
+    )
 
     companion object {
         // Generous for CI emulators; waits end as soon as their condition holds.
