@@ -23,11 +23,6 @@
         <item quantity="one">%1$d of %2$d packed</item>
         <item quantity="other">%1$d of %2$d packed</item>
     </plurals>
-    <!-- Product spec TD-11 -->
-    <plurals name="core_ui_todos_left">
-        <item quantity="one">%d to-do left</item>
-        <item quantity="other">%d to-dos left</item>
-    </plurals>
     <plurals name="core_ui_selected_count">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>

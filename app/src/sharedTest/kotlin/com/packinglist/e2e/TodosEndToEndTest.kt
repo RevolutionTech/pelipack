@@ -64,7 +64,7 @@ class TodosEndToEndTest : EndToEndTest() {
     }
 
     @Test
-    fun td11_cardsCountPackingItemsAndOpenToDosApart() {
+    fun td11_cardsCountToDosWithPackingItemsAndPreviewThemFirst() {
         robot.createList("International")
         robot.eventuallyTodos("Check passport expiry", "Tell your bank you're travelling")
 
@@ -75,8 +75,9 @@ class TodosEndToEndTest : EndToEndTest() {
         }
 
         robot.back()
-        robot.waitForText("1 of 6 packed")
-        robot.waitForText("1 to-do left")
+        robot.waitForText("2 of 8 packed")
+        // The card previews open items in list order: the open to-do before the packing items.
+        robot.waitForText("Tell your bank you're travelling")
     }
 
     @Test
@@ -111,6 +112,6 @@ class TodosEndToEndTest : EndToEndTest() {
         robot.eventually("Expected packing items $packing") { robot.allUnchecked() == packing }
         robot.back()
         robot.waitFor(hasText("International + Errands") and hasClickAction())
-        robot.waitForText("3 to-dos left")
+        robot.waitForText("0 of 10 packed")
     }
 }

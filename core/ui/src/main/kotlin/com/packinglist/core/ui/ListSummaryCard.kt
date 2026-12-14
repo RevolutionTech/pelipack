@@ -30,9 +30,9 @@ import com.packinglist.core.model.ListSummary
 
 /**
  * A list card for the Lists and Archive screens: name, "n of m packed" with a progress bar, a
- * "Packed" mark when complete, the trip dates if any (Q-9), "k to-dos left" (TD-11), and a preview
- * of up to three unchecked items with their quantities (product spec L-2 – L-4). Progress and the
- * preview count packing items only.
+ * "Packed" mark when complete, the trip dates if any (Q-9), and a preview
+ * of up to three unchecked items with their quantities (product spec L-2 – L-4). To-dos count like
+ * packing items and are previewed first (TD-11).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -106,21 +106,9 @@ fun ListSummaryCard(
                     progress = { summary.checkedCount.toFloat() / summary.totalCount },
                     modifier = Modifier.fillMaxWidth(),
                 )
-            } else if (summary.openTodoCount == 0) {
+            } else {
                 Text(
                     text = stringResource(R.string.core_ui_no_items),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (summary.openTodoCount > 0) {
-                Text(
-                    text =
-                        pluralStringResource(
-                            R.plurals.core_ui_todos_left,
-                            summary.openTodoCount,
-                            summary.openTodoCount,
-                        ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

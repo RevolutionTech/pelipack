@@ -316,7 +316,7 @@ class OfflinePackingListRepositoryTest {
     }
 
     @Test
-    fun `to-dos come first, keep no quantity and stay out of the card progress`() = runTest {
+    fun `to-dos come first, keep no quantity and count in the card progress`() = runTest {
         val id = repository.createList(
             "Trip",
             listOf(
@@ -339,10 +339,9 @@ class OfflinePackingListRepositoryTest {
         repository.setChecked(items[0].id, true)
         repository.setChecked(items[2].id, true)
         val summary = repository.observeActiveSummaries().first().single()
-        assertThat(summary.checkedCount).isEqualTo(1)
-        assertThat(summary.totalCount).isEqualTo(2)
-        assertThat(summary.openTodoCount).isEqualTo(1)
-        assertThat(summary.previewItems.map { it.text }).containsExactly("Hat")
+        assertThat(summary.checkedCount).isEqualTo(2)
+        assertThat(summary.totalCount).isEqualTo(4)
+        assertThat(summary.previewItems.map { it.text }).containsExactly("Pay deposit", "Hat").inOrder()
     }
 
     @Test

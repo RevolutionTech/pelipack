@@ -32,8 +32,7 @@ class NewListEndToEndTest : EndToEndTest() {
         robot.eventuallyTodos("Check passport expiry", "Tell your bank you're travelling")
 
         robot.back()
-        robot.waitForText("0 of 15 packed")
-        robot.waitForText("2 to-dos left")
+        robot.waitForText("0 of 17 packed")
         robot.waitFor(hasText("Essentials + International") and hasClickAction())
     }
 

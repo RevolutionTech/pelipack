@@ -225,14 +225,13 @@ private fun List<ListItem>.inOrder(order: List<Long>): List<ListItem> {
 private fun List<ListItem>.todoIds() = filter { it.type == ItemType.TODO }.map { it.id }.toSet()
 
 private fun PackingList.toSummary(): ListSummary {
-    val packing = items.filter { it.type == ItemType.PACK }
+    val ordered = items.sortedBy { it.position }
     return ListSummary(
         id = id,
         name = name,
-        checkedCount = packing.count { it.isChecked },
-        totalCount = packing.size,
-        openTodoCount = items.count { it.type == ItemType.TODO && !it.isChecked },
-        previewItems = packing.filter { !it.isChecked }.take(3).map { ItemPreview(it.text, it.quantity) },
+        checkedCount = ordered.count { it.isChecked },
+        totalCount = ordered.size,
+        previewItems = ordered.filter { !it.isChecked }.take(3).map { ItemPreview(it.text, it.quantity) },
         updatedAt = updatedAt,
         archivedAt = archivedAt,
         tripDates = tripDates,

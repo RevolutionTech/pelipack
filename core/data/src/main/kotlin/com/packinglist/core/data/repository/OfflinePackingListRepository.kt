@@ -244,14 +244,13 @@ private fun PackingListEntity.tripDates(): TripDates? {
 }
 
 private fun ListWithItems.toSummary(): ListSummary {
-    // Progress and the preview cover packing items; open to-dos are counted apart (TD-11).
-    val sorted = items.sortedBy { it.position }.filter { itemTypeOf(it.type) == ItemType.PACK }
+    // Progress and the preview cover to-dos and packing items; to-dos come first in the order (TD-11).
+    val sorted = items.sortedBy { it.position }
     return ListSummary(
         id = list.id,
         name = list.name,
         checkedCount = sorted.count { it.isChecked },
         totalCount = sorted.size,
-        openTodoCount = items.count { itemTypeOf(it.type) == ItemType.TODO && !it.isChecked },
         previewItems = sorted.filter { !it.isChecked && it.text.isNotBlank() }
             .take(PREVIEW_ITEM_COUNT)
             .map { item -> item.toModel().let { ItemPreview(it.text, it.quantity) } },

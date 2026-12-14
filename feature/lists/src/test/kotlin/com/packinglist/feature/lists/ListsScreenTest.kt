@@ -50,12 +50,11 @@ class ListsScreenTest {
                 id = 1,
                 name = "Lisbon",
                 checkedCount = 3,
-                totalCount = 8,
-                previewItems = listOf(ItemPreview("Passport"), ItemPreview("Socks", 2), ItemPreview("Charger")),
+                totalCount = 10,
+                previewItems = listOf(ItemPreview("Charge devices"), ItemPreview("Passport"), ItemPreview("Socks", 2)),
                 updatedAt = Instant.EPOCH,
                 archivedAt = null,
                 tripDates = TripDates(LocalDate.of(2027, 6, 11), LocalDate.of(2027, 6, 13)),
-                openTodoCount = 2,
             ),
             ListSummary(
                 id = 2,
@@ -88,11 +87,12 @@ class ListsScreenTest {
     }
 
     @Test
-    fun `B4 TD11 cards show progress, open to-dos and the Packed mark`() {
+    fun `B4 TD11 cards show progress over to-dos and items, to-dos first, and the Packed mark`() {
         show(lists)
 
-        composeRule.onNodeWithText("3 of 8 packed").assertIsDisplayed()
-        composeRule.onNodeWithText("2 to-dos left").assertIsDisplayed()
+        composeRule.onNodeWithText("3 of 10 packed").assertIsDisplayed()
+        composeRule.onNodeWithText("Charge devices").assertIsDisplayed()
+        composeRule.onNodeWithText("to-dos left", substring = true).assertDoesNotExist()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/lists_cards.png")
     }
 }

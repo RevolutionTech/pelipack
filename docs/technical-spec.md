@@ -145,8 +145,8 @@ data class TripDates(val start: LocalDate, val end: LocalDate) { val days: Int }
 
 data class ListSummary(val id: Long, val name: String, val checkedCount: Int, val totalCount: Int,
                        val previewItems: List<ItemPreview>, val updatedAt: Instant, val archivedAt: Instant?,
-                       val tripDates: TripDates?,
-                       val openTodoCount: Int)   // counts, preview and "Packed" cover packing items only (TD-11)
+                       val tripDates: TripDates?)
+    // counts, preview and "Packed" cover to-dos and packing items; preview in list order (TD-11)
 ```
 
 `PackingList` also has `tripDates: TripDates?`. Quantities are limited to 1–99 (`QuantityLimits`).

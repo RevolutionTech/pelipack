@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
+### Changed
+- List cards count to-dos together with packing items: "3 of 10 packed" and the progress bar cover both, and the preview shows open to-dos first. The separate "to-dos left" line is gone.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

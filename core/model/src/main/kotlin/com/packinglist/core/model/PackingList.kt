@@ -39,7 +39,8 @@ data class ItemPreview(val text: String, val quantity: Int? = null)
 
 /**
  * What the Lists and Archive screens need to show a list card. [checkedCount], [totalCount] and
- * [previewItems] cover packing items only; open to-dos are counted apart (product spec TD-11).
+ * [previewItems] cover to-dos and packing items alike; the preview keeps list order, so to-dos come
+ * first (product spec TD-11).
  */
 data class ListSummary(
     val id: Long,
@@ -50,7 +51,6 @@ data class ListSummary(
     val updatedAt: Instant,
     val archivedAt: Instant?,
     val tripDates: TripDates? = null,
-    val openTodoCount: Int = 0,
 ) {
     val isPacked: Boolean get() = totalCount > 0 && checkedCount == totalCount
 }

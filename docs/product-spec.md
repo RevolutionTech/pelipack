@@ -237,7 +237,7 @@ such as "Renew passport" or "Water the plants". To-dos come first, in lists and 
 | TD-8 | To-dos have **no quantity** (D-12). |
 | TD-9 | **Creating a list** (N-6): items are ordered by **type** (to-dos first), then **template order**, then each template's own order. Duplicates are merged per type (D-14); the first occurrence keeps its text and position within its type. |
 | TD-10 | The New list sheet summary (N-4) counts both types: "12 items and 2 to-dos from 2 templates". |
-| TD-11 | List cards: progress and the Packed state count packing items only; open to-dos show as "*k* to-dos left" (D-13). |
+| TD-11 | List cards count to-dos like packing items: "*n* of *m* packed", the progress bar and the Packed state cover both. The preview (L-4) lists open to-dos before packing items, in list order; a list without to-dos previews packing items only (D-13). |
 | TD-12 | Types are kept by Duplicate (E-45, A-5), Save as template (E-42), Undo/Redo, and restore after delete (E-50). Archived lists show both sections read-only (A-2). |
 | TD-13 | TalkBack announces the section headings. Rows read as today: the heading says which section the user is in. |
 
@@ -313,7 +313,7 @@ dashed arc, on cream. Brand colors: navy `#142840`, coral `#FC6B5A`, cream `#F8F
 12. **Editing dates.** The user changes the list's dates to Fri 11 – Fri 18 Jun. The dates line shows "7 days" and every quantity is unchanged. Undo restores the old dates.
 13. **Type first, then template order.** Templates in order: Essentials = [Phone, *to-do* Charge power bank], International = [Passport, *to-do* Check passport expiry]. A list from International and Essentials shows To do: [Charge power bank, Check passport expiry], then Pack: [Phone, Passport].
 14. **Converting.** In that list the user makes "Passport" a to-do. It appears last in the To do section. Undo puts it back exactly where it was, after "Phone".
-15. **Checking a to-do.** The user checks "Check passport expiry". It moves to the checked section. The card still says "0 of 2 packed" and now "1 to-do left".
+15. **Checking a to-do.** The user checks "Check passport expiry". It moves to the checked section. The card says "1 of 4 packed" and previews "Charge power bank" before "Phone" and "Passport".
 16. **Merge per type.** Two templates both have the to-do "Book taxi", and one has the packing item "Book taxi". The new list has one "Book taxi" to-do and one "Book taxi" packing item.
 
 ## 9. Decisions and future ideas
@@ -334,7 +334,7 @@ dashed arc, on cream. Brand colors: navy `#142840`, coral `#FC6B5A`, cream `#F8F
 | D-10 | Can a drag move an item between to-dos and packing items? | No. Changing type is an explicit action (TD-4, TD-6). |
 | D-11 | Where do checked to-dos go? | Into the one checked section, above checked packing items (TD-7). |
 | D-12 | Do to-dos have quantities? | No. Making an item a to-do drops its quantity; Undo restores it (TD-8). |
-| D-13 | How do list cards count to-dos? | Progress and "Packed" count packing items only; open to-dos show as "*k* to-dos left" (TD-11). |
+| D-13 | How do list cards count to-dos? | Together with packing items: one progress count and bar, with open to-dos previewed first. (Until 0.4.0, cards counted packing items only and showed "*k* to-dos left".) (TD-11) |
 | D-14 | Is a to-do a duplicate of a packing item with the same text? | No: duplicates are merged per type (TD-9). |
 | D-15 | Seeded templates? | International gets two to-dos, "Check passport expiry" and "Tell your bank you're travelling". Existing installs are not changed (T-9). |
 | D-16 | Does the name Pelipack change the app ID? | No. The name users see changes; the app ID `com.packinglist`, code packages and module names do not, so upgrades keep their data (B-0). |
