@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.packinglist.core.database.PackingListDatabase
 import com.packinglist.core.database.TransactionRunner
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.ListItem
 import com.packinglist.core.model.NewListItem
 import com.packinglist.core.model.NewTemplateItem
@@ -312,5 +313,88 @@ class OfflinePackingListRepositoryTest {
         database.packingListDao().setQuantity(itemId, 0)
 
         assertThat(repository.getList(id)!!.items.single().quantity).isNull()
+    }
+
+    @Test
+    fun `to-dos come first, keep no quantity and stay out of the card progress`() = runTest {
+        val id = repository.createList(
+            "Trip",
+            listOf(
+                NewListItem("Socks", 3),
+                NewListItem("Book hotel", 2, ItemType.TODO),
+                NewListItem("Hat"),
+                NewListItem("Pay deposit", type = ItemType.TODO),
+            ),
+            null,
+        )
+        val items = repository.getList(id)!!.items
+        assertThat(items.map { Triple(it.text, it.type, it.quantity) })
+            .containsExactly(
+                Triple("Book hotel", ItemType.TODO, null),
+                Triple("Pay deposit", ItemType.TODO, null),
+                Triple("Socks", ItemType.PACK, 3),
+                Triple("Hat", ItemType.PACK, null),
+            ).inOrder()
+
+        repository.setChecked(items[0].id, true)
+        repository.setChecked(items[2].id, true)
+        val summary = repository.observeActiveSummaries().first().single()
+        assertThat(summary.checkedCount).isEqualTo(1)
+        assertThat(summary.totalCount).isEqualTo(2)
+        assertThat(summary.openTodoCount).isEqualTo(1)
+        assertThat(summary.previewItems.map { it.text }).containsExactly("Hat")
+    }
+
+    @Test
+    fun `changing type moves the item across the boundary and clears its quantity`() = runTest {
+        val id = repository.createList(
+            "Trip",
+            listOf(NewListItem("Book hotel", type = ItemType.TODO), NewListItem("Socks", 3), NewListItem("Hat")),
+            null,
+        )
+        val (hotel, socks, hat) = repository.getList(id)!!.items
+
+        repository.setItemType(hat.id, ItemType.TODO)
+        assertThat(repository.getList(id)!!.items.map { it.text })
+            .containsExactly("Book hotel", "Hat", "Socks").inOrder()
+
+        repository.setItemType(socks.id, ItemType.TODO)
+        repository.setItemType(hotel.id, ItemType.PACK)
+        val after = repository.getList(id)!!.items
+        assertThat(after.map { it.text }).containsExactly("Hat", "Socks", "Book hotel").inOrder()
+        assertThat(after.single { it.text == "Socks" }.quantity).isNull()
+
+        val newIds = repository.insertItems(
+            id,
+            afterItemId = after.last().id,
+            texts = listOf("Call bank"),
+            ItemType.TODO,
+        )
+        val final = repository.getList(id)!!.items
+        assertThat(final.map { it.text }).containsExactly("Hat", "Socks", "Call bank", "Book hotel").inOrder()
+        assertThat(final.single { it.id == newIds.single() }.type).isEqualTo(ItemType.TODO)
+
+        repository.deleteItems(id, setOf(socks.id))
+        repository.restoreItems(id, listOf(after.single { it.text == "Socks" }))
+        assertThat(repository.getList(id)!!.items.map { it.text })
+            .containsExactly("Hat", "Socks", "Call bank", "Book hotel").inOrder()
+    }
+
+    @Test
+    fun `template to-dos come first and lose their quantity`() = runTest {
+        val id = templates.createWithItems(
+            "Abroad",
+            listOf(NewTemplateItem("Adapter", QuantityRule.Fixed(1)), NewTemplateItem("Passport", null, ItemType.TODO)),
+        )
+        val items = templates.getTemplates().single().items
+        assertThat(items.map { it.text }).containsExactly("Passport", "Adapter").inOrder()
+
+        templates.setItemType(items[1].id, ItemType.TODO)
+        val after = templates.getTemplates().single { it.id == id }.items
+        assertThat(after.map { it.type }).containsExactly(ItemType.TODO, ItemType.TODO)
+        assertThat(after.single { it.text == "Adapter" }.quantity).isNull()
+        val copy = templates.duplicate(id)
+        assertThat(templates.getTemplates().first { it.id == copy }.items.map { it.type })
+            .containsExactly(ItemType.TODO, ItemType.TODO)
     }
 }

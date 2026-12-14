@@ -1,5 +1,6 @@
 package com.packinglist.core.data.repository
 
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.ListItem
 import com.packinglist.core.model.ListSummary
 import com.packinglist.core.model.NewListItem
@@ -38,11 +39,30 @@ interface PackingListRepository {
 
     suspend fun setCheckedSectionExpanded(id: Long, expanded: Boolean)
 
-    /** Inserts after [afterItemId], or after the last unchecked item when null. Returns new IDs in order. */
-    suspend fun insertItems(listId: Long, afterItemId: Long?, texts: List<String>): List<Long>
+    /**
+     * Inserts items of [type] after [afterItemId], or after the last unchecked item of that type when
+     * null. Returns new IDs in order.
+     */
+    suspend fun insertItems(
+        listId: Long,
+        afterItemId: Long?,
+        texts: List<String>,
+        type: ItemType = ItemType.PACK,
+    ): List<Long>
 
-    /** Inserts directly before [beforeItemId]. Returns new IDs in order. */
-    suspend fun insertItemsBefore(listId: Long, beforeItemId: Long, texts: List<String>): List<Long>
+    /** Inserts items of [type] directly before [beforeItemId]. Returns new IDs in order. */
+    suspend fun insertItemsBefore(
+        listId: Long,
+        beforeItemId: Long,
+        texts: List<String>,
+        type: ItemType = ItemType.PACK,
+    ): List<Long>
+
+    /**
+     * Makes an item a to-do or a packing item (product spec TD-4). A new to-do goes after the last
+     * to-do and loses its quantity; a new packing item goes before the first packing item.
+     */
+    suspend fun setItemType(itemId: Long, type: ItemType)
 
     suspend fun updateItemText(itemId: Long, text: String)
 

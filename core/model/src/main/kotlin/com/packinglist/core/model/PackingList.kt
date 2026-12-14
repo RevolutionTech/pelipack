@@ -26,17 +26,21 @@ data class ListItem(
     val text: String,
     val isChecked: Boolean,
     val position: Int,
-    /** Null when the item has no quantity (product spec Q-1, QD-4). */
+    /** Null when the item has no quantity (product spec Q-1, QD-4). Always null for to-dos (TD-8). */
     val quantity: Int? = null,
+    val type: ItemType = ItemType.PACK,
 )
 
 /** An item to add to a new list. */
-data class NewListItem(val text: String, val quantity: Int? = null)
+data class NewListItem(val text: String, val quantity: Int? = null, val type: ItemType = ItemType.PACK)
 
 /** An unchecked item shown on a list card. */
 data class ItemPreview(val text: String, val quantity: Int? = null)
 
-/** What the Lists and Archive screens need to show a list card. */
+/**
+ * What the Lists and Archive screens need to show a list card. [checkedCount], [totalCount] and
+ * [previewItems] cover packing items only; open to-dos are counted apart (product spec TD-11).
+ */
 data class ListSummary(
     val id: Long,
     val name: String,
@@ -46,6 +50,7 @@ data class ListSummary(
     val updatedAt: Instant,
     val archivedAt: Instant?,
     val tripDates: TripDates? = null,
+    val openTodoCount: Int = 0,
 ) {
     val isPacked: Boolean get() = totalCount > 0 && checkedCount == totalCount
 }

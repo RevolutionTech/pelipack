@@ -1,5 +1,6 @@
 package com.packinglist.core.data.repository
 
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.NewTemplateItem
 import com.packinglist.core.model.QuantityRule
 import com.packinglist.core.model.Template
@@ -30,10 +31,24 @@ interface TemplateRepository {
 
     suspend fun delete(id: Long)
 
-    suspend fun insertItems(templateId: Long, afterItemId: Long?, texts: List<String>): List<Long>
+    /** Inserts items of [type] after [afterItemId], or at the end of that type's items when null. */
+    suspend fun insertItems(
+        templateId: Long,
+        afterItemId: Long?,
+        texts: List<String>,
+        type: ItemType = ItemType.PACK,
+    ): List<Long>
 
-    /** Inserts directly before [beforeItemId]. Returns new IDs in order. */
-    suspend fun insertItemsBefore(templateId: Long, beforeItemId: Long, texts: List<String>): List<Long>
+    /** Inserts items of [type] directly before [beforeItemId]. Returns new IDs in order. */
+    suspend fun insertItemsBefore(
+        templateId: Long,
+        beforeItemId: Long,
+        texts: List<String>,
+        type: ItemType = ItemType.PACK,
+    ): List<Long>
+
+    /** Makes an item a to-do (dropping its quantity) or a packing item (product spec TD-4). */
+    suspend fun setItemType(itemId: Long, type: ItemType)
 
     suspend fun updateItemText(itemId: Long, text: String)
 

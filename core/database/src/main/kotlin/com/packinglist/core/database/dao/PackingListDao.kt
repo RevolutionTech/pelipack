@@ -57,6 +57,13 @@ interface PackingListDao {
     @Query("UPDATE list_item SET text = :text WHERE id = :id")
     suspend fun updateItemText(id: Long, text: String)
 
+    /** To-dos have no quantity (product spec TD-8), so making one clears it. */
+    @Query(
+        "UPDATE list_item SET type = :type, " +
+            "quantity = CASE WHEN :type = 'TODO' THEN NULL ELSE quantity END WHERE id = :id",
+    )
+    suspend fun setType(id: Long, type: String)
+
     @Query("UPDATE list_item SET quantity = :quantity WHERE id = :id")
     suspend fun setQuantity(id: Long, quantity: Int?)
 

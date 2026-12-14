@@ -44,6 +44,8 @@ data class ListItemEntity(
     val position: Int,
     /** Null = no quantity. Added in version 2. */
     val quantity: Int? = null,
+    /** [ItemTypeCode]. Added in version 3; existing items became packing items. */
+    @ColumnInfo(defaultValue = ItemTypeCode.PACK) val type: String = ItemTypeCode.PACK,
 )
 
 @Entity(
@@ -79,7 +81,15 @@ data class TemplateItemEntity(
     @ColumnInfo(name = "quantity_kind") val quantityKind: String? = null,
     /** The fixed count, or the per-day maximum. Added in version 2. */
     @ColumnInfo(name = "quantity_value") val quantityValue: Int? = null,
+    /** [ItemTypeCode]. Added in version 3; existing items became packing items. */
+    @ColumnInfo(defaultValue = ItemTypeCode.PACK) val type: String = ItemTypeCode.PACK,
 )
+
+/** Stable codes stored in `list_item.type` and `template_item.type`. Never store enum ordinals. */
+object ItemTypeCode {
+    const val PACK = "PACK"
+    const val TODO = "TODO"
+}
 
 /** Stable codes stored in `template_item.quantity_kind`. Never store enum ordinals. */
 object QuantityKind {

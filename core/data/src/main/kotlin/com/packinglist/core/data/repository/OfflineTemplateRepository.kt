@@ -3,10 +3,12 @@ package com.packinglist.core.data.repository
 import com.packinglist.core.data.domain.ItemOrdering
 import com.packinglist.core.database.TransactionRunner
 import com.packinglist.core.database.dao.TemplateDao
+import com.packinglist.core.database.model.ItemTypeCode
 import com.packinglist.core.database.model.QuantityKind
 import com.packinglist.core.database.model.TemplateEntity
 import com.packinglist.core.database.model.TemplateItemEntity
 import com.packinglist.core.database.model.TemplateWithItems
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.NewTemplateItem
 import com.packinglist.core.model.QuantityLimits
 import com.packinglist.core.model.QuantityRule
@@ -41,8 +43,10 @@ internal class OfflineTemplateRepository @Inject constructor(
         dao.insertItems(
             items.map { it.copy(text = it.text.normalizedItem()) }
                 .filter { it.text.isNotEmpty() }
+                .sortedBy { it.type != ItemType.TODO }
                 .mapIndexed { index, item ->
-                    TemplateItemEntity(templateId = id, text = item.text, position = index).withQuantity(item.quantity)
+                    TemplateItemEntity(templateId = id, text = item.text, position = index, type = item.type.code)
+                        .withQuantity(item.quantity.takeIf { item.type == ItemType.PACK })
                 },
         )
         id
@@ -59,7 +63,9 @@ internal class OfflineTemplateRepository @Inject constructor(
         val source = checkNotNull(dao.get(id)) { "Template $id does not exist" }
         createWithItems(
             source.template.name,
-            source.items.sortedBy { it.position }.map { NewTemplateItem(it.text, it.quantityRule()) },
+            source.items.sortedBy {
+                it.position
+            }.map { NewTemplateItem(it.text, it.quantityRule(), itemTypeOf(it.type)) },
         )
     }
 
@@ -68,27 +74,46 @@ internal class OfflineTemplateRepository @Inject constructor(
         dao.getAll().forEachIndexed { index, template -> dao.setTemplatePosition(template.template.id, index) }
     }
 
-    override suspend fun insertItems(templateId: Long, afterItemId: Long?, texts: List<String>): List<Long> =
-        insert(templateId, texts) { ids, newIds -> ItemOrdering.insertAfter(ids, newIds, afterItemId) }
+    override suspend fun insertItems(templateId: Long, afterItemId: Long?, texts: List<String>, type: ItemType) =
+        insert(templateId, texts, type) { ids, newIds, todos ->
+            ItemOrdering.insertAfter(ids, newIds, afterItemId, todos = todos)
+        }
 
-    override suspend fun insertItemsBefore(templateId: Long, beforeItemId: Long, texts: List<String>): List<Long> =
-        insert(templateId, texts) { ids, newIds -> ItemOrdering.insertBefore(ids, newIds, beforeItemId) }
+    override suspend fun insertItemsBefore(templateId: Long, beforeItemId: Long, texts: List<String>, type: ItemType) =
+        insert(templateId, texts, type) { ids, newIds, todos ->
+            ItemOrdering.insertBefore(ids, newIds, beforeItemId, todos = todos)
+        }
 
-    /** Adds items, then writes the order that [place] computes from (current IDs, new IDs). */
+    /** Adds items, then writes the order that [place] computes from (current IDs, new IDs, to-do IDs). */
     private suspend fun insert(
         templateId: Long,
         texts: List<String>,
-        place: (List<Long>, List<Long>) -> List<Long>,
+        type: ItemType,
+        place: (List<Long>, List<Long>, Set<Long>) -> List<Long>,
     ): List<Long> = transaction {
         val items = dao.getItems(templateId)
         val newIds = dao.insertItems(
             texts.map {
-                TemplateItemEntity(templateId = templateId, text = it.normalizedItem(), position = items.size)
+                TemplateItemEntity(
+                    templateId = templateId,
+                    text = it.normalizedItem(),
+                    position = items.size,
+                    type = type.code,
+                )
             },
         )
-        writeOrder(place(items.map { it.id }, newIds))
+        val todos = items.todoIds() + if (type == ItemType.TODO) newIds else emptyList()
+        writeOrder(place(items.map { it.id }, newIds, todos))
         dao.touch(templateId, clock.millis())
         newIds
+    }
+
+    override suspend fun setItemType(itemId: Long, type: ItemType) = transaction {
+        val templateId = dao.templateIdOf(itemId) ?: return@transaction
+        val items = dao.getItems(templateId)
+        dao.setType(itemId, type.code)
+        writeOrder(ItemOrdering.changeType(items.map { it.id }, itemId, type == ItemType.TODO, items.todoIds()))
+        dao.touch(templateId, clock.millis())
     }
 
     override suspend fun updateItemText(itemId: Long, text: String) = transaction {
@@ -105,18 +130,21 @@ internal class OfflineTemplateRepository @Inject constructor(
     }
 
     override suspend fun moveItem(templateId: Long, itemId: Long, beforeItemId: Long?) = transaction {
-        writeOrder(ItemOrdering.move(dao.getItems(templateId).map { it.id }, itemId, beforeItemId))
+        val items = dao.getItems(templateId)
+        writeOrder(ItemOrdering.move(items.map { it.id }, itemId, beforeItemId, todos = items.todoIds()))
         dao.touch(templateId, clock.millis())
     }
 
     override suspend fun setOrder(templateId: Long, orderedItemIds: List<Long>) = transaction {
-        writeOrder(ItemOrdering.reorder(dao.getItems(templateId).map { it.id }, orderedItemIds))
+        val items = dao.getItems(templateId)
+        writeOrder(ItemOrdering.reorder(items.map { it.id }, orderedItemIds, items.todoIds()))
         dao.touch(templateId, clock.millis())
     }
 
     override suspend fun deleteItems(templateId: Long, itemIds: Set<Long>) = transaction {
         dao.deleteItems(itemIds)
-        writeOrder(dao.getItems(templateId).map { it.id })
+        val remaining = dao.getItems(templateId)
+        writeOrder(ItemOrdering.normalize(remaining.map { it.id }, remaining.todoIds()))
         dao.touch(templateId, clock.millis())
     }
 
@@ -127,11 +155,17 @@ internal class OfflineTemplateRepository @Inject constructor(
         val toRestore = items.filter { it.id !in existingIds }
         dao.insertItems(
             toRestore.map {
-                TemplateItemEntity(id = it.id, templateId = templateId, text = it.text, position = it.position)
-                    .withQuantity(it.quantity)
+                TemplateItemEntity(
+                    id = it.id,
+                    templateId = templateId,
+                    text = it.text,
+                    position = it.position,
+                    type = it.type.code,
+                ).withQuantity(it.quantity)
             },
         )
-        writeOrder(ItemOrdering.restore(existing.map { it.id }, toRestore.map { it.id to it.position }))
+        val todos = existing.todoIds() + toRestore.filter { it.type == ItemType.TODO }.map { it.id }
+        writeOrder(ItemOrdering.restore(existing.map { it.id }, toRestore.map { it.id to it.position }, todos))
         dao.touch(templateId, clock.millis())
     }
 
@@ -144,8 +178,14 @@ private fun TemplateWithItems.toModel() = Template(
     id = template.id,
     name = template.name,
     position = template.position,
-    items = items.sortedBy { it.position }.map { TemplateItem(it.id, it.text, it.position, it.quantityRule()) },
+    items = items.sortedBy { it.position }.map {
+        val type = itemTypeOf(it.type)
+        TemplateItem(it.id, it.text, it.position, it.quantityRule().takeIf { type == ItemType.PACK }, type)
+    },
 )
+
+private fun List<TemplateItemEntity>.todoIds(): Set<Long> =
+    filter { it.type == ItemTypeCode.TODO }.map { it.id }.toSet()
 
 /** Reads the stored rule. Unknown kinds or out-of-range values read as no quantity, never a crash. */
 private fun TemplateItemEntity.quantityRule(): QuantityRule? {

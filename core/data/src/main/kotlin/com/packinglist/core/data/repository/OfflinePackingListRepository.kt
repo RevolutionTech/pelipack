@@ -3,10 +3,12 @@ package com.packinglist.core.data.repository
 import com.packinglist.core.data.domain.ItemOrdering
 import com.packinglist.core.database.TransactionRunner
 import com.packinglist.core.database.dao.PackingListDao
+import com.packinglist.core.database.model.ItemTypeCode
 import com.packinglist.core.database.model.ListItemEntity
 import com.packinglist.core.database.model.ListWithItems
 import com.packinglist.core.database.model.PackingListEntity
 import com.packinglist.core.model.ItemPreview
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.ListItem
 import com.packinglist.core.model.ListSummary
 import com.packinglist.core.model.NewListItem
@@ -51,12 +53,15 @@ internal class OfflinePackingListRepository @Inject constructor(
         dao.insertItems(
             items.map { it.copy(text = it.text.normalizedItem()) }
                 .filter { it.text.isNotEmpty() }
+                // To-dos first (product spec TD-2); a stable sort keeps the given order within each type.
+                .sortedBy { it.type != ItemType.TODO }
                 .mapIndexed { index, item ->
                     ListItemEntity(
                         listId = id,
                         text = item.text,
                         position = index,
-                        quantity = item.quantity?.let(QuantityLimits::clamp),
+                        quantity = item.quantity?.takeIf { item.type == ItemType.PACK }?.let(QuantityLimits::clamp),
+                        type = item.type.code,
                     )
                 },
         )
@@ -89,6 +94,7 @@ internal class OfflinePackingListRepository @Inject constructor(
                     isChecked = item.isChecked && !uncheckAll,
                     position = index,
                     quantity = item.quantity,
+                    type = item.type,
                 )
             },
         )
@@ -97,25 +103,41 @@ internal class OfflinePackingListRepository @Inject constructor(
 
     override suspend fun setCheckedSectionExpanded(id: Long, expanded: Boolean) = dao.setCheckedExpanded(id, expanded)
 
-    override suspend fun insertItems(listId: Long, afterItemId: Long?, texts: List<String>): List<Long> =
-        insert(listId, texts) { ids, newIds, checked -> ItemOrdering.insertAfter(ids, newIds, afterItemId, checked) }
+    override suspend fun insertItems(listId: Long, afterItemId: Long?, texts: List<String>, type: ItemType) =
+        insert(listId, texts, type) { ids, newIds, checked, todos ->
+            ItemOrdering.insertAfter(ids, newIds, afterItemId, checked, todos)
+        }
 
-    override suspend fun insertItemsBefore(listId: Long, beforeItemId: Long, texts: List<String>): List<Long> =
-        insert(listId, texts) { ids, newIds, checked -> ItemOrdering.insertBefore(ids, newIds, beforeItemId, checked) }
+    override suspend fun insertItemsBefore(listId: Long, beforeItemId: Long, texts: List<String>, type: ItemType) =
+        insert(listId, texts, type) { ids, newIds, checked, todos ->
+            ItemOrdering.insertBefore(ids, newIds, beforeItemId, checked, todos)
+        }
 
-    /** Adds items, then writes the order that [place] computes from (current IDs, new IDs, checked IDs). */
+    /** Adds items, then writes the order [place] computes from (current IDs, new IDs, checked IDs, to-do IDs). */
     private suspend fun insert(
         listId: Long,
         texts: List<String>,
-        place: (List<Long>, List<Long>, Set<Long>) -> List<Long>,
+        type: ItemType,
+        place: (List<Long>, List<Long>, Set<Long>, Set<Long>) -> List<Long>,
     ): List<Long> = transaction {
         val items = dao.getItems(listId)
         val newIds = dao.insertItems(
-            texts.map { ListItemEntity(listId = listId, text = it.normalizedItem(), position = items.size) },
+            texts.map {
+                ListItemEntity(listId = listId, text = it.normalizedItem(), position = items.size, type = type.code)
+            },
         )
-        writeOrder(place(items.map { it.id }, newIds, items.checkedIds()))
+        val todos = items.todoIds() + if (type == ItemType.TODO) newIds else emptyList()
+        writeOrder(place(items.map { it.id }, newIds, items.checkedIds(), todos))
         dao.touch(listId, clock.millis())
         newIds
+    }
+
+    override suspend fun setItemType(itemId: Long, type: ItemType) = transaction {
+        val listId = dao.listIdOf(itemId) ?: return@transaction
+        val items = dao.getItems(listId)
+        dao.setType(itemId, type.code)
+        writeOrder(ItemOrdering.changeType(items.map { it.id }, itemId, type == ItemType.TODO, items.todoIds()))
+        dao.touch(listId, clock.millis())
     }
 
     override suspend fun updateItemText(itemId: Long, text: String) = transaction {
@@ -143,19 +165,20 @@ internal class OfflinePackingListRepository @Inject constructor(
 
     override suspend fun moveItem(listId: Long, itemId: Long, beforeItemId: Long?) = transaction {
         val items = dao.getItems(listId)
-        writeOrder(ItemOrdering.move(items.map { it.id }, itemId, beforeItemId, items.checkedIds()))
+        writeOrder(ItemOrdering.move(items.map { it.id }, itemId, beforeItemId, items.checkedIds(), items.todoIds()))
         dao.touch(listId, clock.millis())
     }
 
     override suspend fun setOrder(listId: Long, orderedItemIds: List<Long>) = transaction {
         val items = dao.getItems(listId)
-        writeOrder(ItemOrdering.reorder(items.map { it.id }, orderedItemIds))
+        writeOrder(ItemOrdering.reorder(items.map { it.id }, orderedItemIds, items.todoIds()))
         dao.touch(listId, clock.millis())
     }
 
     override suspend fun deleteItems(listId: Long, itemIds: Set<Long>) = transaction {
         dao.deleteItems(itemIds)
-        writeOrder(dao.getItems(listId).map { it.id })
+        val remaining = dao.getItems(listId)
+        writeOrder(ItemOrdering.normalize(remaining.map { it.id }, remaining.todoIds()))
         dao.touch(listId, clock.millis())
     }
 
@@ -173,10 +196,12 @@ internal class OfflinePackingListRepository @Inject constructor(
                     isChecked = it.isChecked,
                     position = it.position,
                     quantity = it.quantity,
+                    type = it.type.code,
                 )
             },
         )
-        writeOrder(ItemOrdering.restore(existing.map { it.id }, toRestore.map { it.id to it.position }))
+        val todos = existing.todoIds() + toRestore.filter { it.type == ItemType.TODO }.map { it.id }
+        writeOrder(ItemOrdering.restore(existing.map { it.id }, toRestore.map { it.id to it.position }, todos))
         dao.touch(listId, clock.millis())
     }
 
@@ -186,6 +211,13 @@ internal class OfflinePackingListRepository @Inject constructor(
 }
 
 private fun List<ListItemEntity>.checkedIds(): Set<Long> = filter { it.isChecked }.map { it.id }.toSet()
+
+private fun List<ListItemEntity>.todoIds(): Set<Long> = filter { it.type == ItemTypeCode.TODO }.map { it.id }.toSet()
+
+internal val ItemType.code: String get() = if (this == ItemType.TODO) ItemTypeCode.TODO else ItemTypeCode.PACK
+
+/** Unknown codes read as packing items, so a bad row never crashes the app. */
+internal fun itemTypeOf(code: String): ItemType = if (code == ItemTypeCode.TODO) ItemType.TODO else ItemType.PACK
 
 private fun ListWithItems.toModel() = PackingList(
     id = list.id,
@@ -198,8 +230,11 @@ private fun ListWithItems.toModel() = PackingList(
     tripDates = list.tripDates(),
 )
 
-private fun ListItemEntity.toModel() =
-    ListItem(id, text, isChecked, position, quantity?.takeIf { it in QuantityLimits.range })
+private fun ListItemEntity.toModel(): ListItem {
+    val itemType = itemTypeOf(type)
+    val quantity = quantity?.takeIf { it in QuantityLimits.range && itemType == ItemType.PACK }
+    return ListItem(id, text, isChecked, position, quantity, itemType)
+}
 
 /** Dates stored as epoch days. A half-set or reversed pair reads as no dates rather than crashing. */
 private fun PackingListEntity.tripDates(): TripDates? {
@@ -209,12 +244,14 @@ private fun PackingListEntity.tripDates(): TripDates? {
 }
 
 private fun ListWithItems.toSummary(): ListSummary {
-    val sorted = items.sortedBy { it.position }
+    // Progress and the preview cover packing items; open to-dos are counted apart (TD-11).
+    val sorted = items.sortedBy { it.position }.filter { itemTypeOf(it.type) == ItemType.PACK }
     return ListSummary(
         id = list.id,
         name = list.name,
         checkedCount = sorted.count { it.isChecked },
         totalCount = sorted.size,
+        openTodoCount = items.count { itemTypeOf(it.type) == ItemType.TODO && !it.isChecked },
         previewItems = sorted.filter { !it.isChecked && it.text.isNotBlank() }
             .take(PREVIEW_ITEM_COUNT)
             .map { item -> item.toModel().let { ItemPreview(it.text, it.quantity) } },

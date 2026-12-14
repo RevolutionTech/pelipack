@@ -3,6 +3,7 @@ package com.packinglist.core.testing
 import com.packinglist.core.data.domain.ItemOrdering
 import com.packinglist.core.data.repository.PackingListRepository
 import com.packinglist.core.model.ItemPreview
+import com.packinglist.core.model.ItemType
 import com.packinglist.core.model.ListItem
 import com.packinglist.core.model.ListSummary
 import com.packinglist.core.model.NewListItem
@@ -48,8 +49,15 @@ class FakePackingListRepository : PackingListRepository {
         val id = nextListId++
         val now = now()
         val listItems =
-            items.filter { it.text.isNotBlank() }.mapIndexed { index, item ->
-                ListItem(nextItemId++, item.text.trim(), isChecked = false, position = index, quantity = item.quantity)
+            items.filter { it.text.isNotBlank() }.sortedBy { it.type != ItemType.TODO }.mapIndexed { index, item ->
+                ListItem(
+                    nextItemId++,
+                    item.text.trim(),
+                    isChecked = false,
+                    position = index,
+                    quantity = item.quantity.takeIf { item.type == ItemType.PACK },
+                    type = item.type,
+                )
             }
         lists.update { it + (id to PackingList(id, name.trim(), listItems, true, now, now, null, tripDates)) }
         return id
@@ -72,7 +80,8 @@ class FakePackingListRepository : PackingListRepository {
 
     override suspend fun duplicate(id: Long, uncheckAll: Boolean): Long {
         val source = lists.value.getValue(id)
-        val newId = createList(source.name, source.items.map { NewListItem(it.text, it.quantity) }, source.tripDates)
+        val newId =
+            createList(source.name, source.items.map { NewListItem(it.text, it.quantity, it.type) }, source.tripDates)
         if (!uncheckAll) {
             val states = items(newId).zip(source.items).associate { (new, old) -> new.id to old.isChecked }
             setCheckedStates(newId, states)
@@ -83,23 +92,53 @@ class FakePackingListRepository : PackingListRepository {
     override suspend fun setCheckedSectionExpanded(id: Long, expanded: Boolean) =
         edit(id, touch = false) { it.copy(checkedSectionExpanded = expanded) }
 
-    override suspend fun insertItems(listId: Long, afterItemId: Long?, texts: List<String>): List<Long> =
-        insert(listId, texts) { ids, newIds, checked -> ItemOrdering.insertAfter(ids, newIds, afterItemId, checked) }
+    override suspend fun insertItems(listId: Long, afterItemId: Long?, texts: List<String>, type: ItemType) =
+        insert(listId, texts, type) { ids, newIds, checked, todos ->
+            ItemOrdering.insertAfter(ids, newIds, afterItemId, checked, todos)
+        }
 
-    override suspend fun insertItemsBefore(listId: Long, beforeItemId: Long, texts: List<String>): List<Long> =
-        insert(listId, texts) { ids, newIds, checked -> ItemOrdering.insertBefore(ids, newIds, beforeItemId, checked) }
+    override suspend fun insertItemsBefore(listId: Long, beforeItemId: Long, texts: List<String>, type: ItemType) =
+        insert(listId, texts, type) { ids, newIds, checked, todos ->
+            ItemOrdering.insertBefore(ids, newIds, beforeItemId, checked, todos)
+        }
 
     private fun insert(
         listId: Long,
         texts: List<String>,
-        place: (List<Long>, List<Long>, Set<Long>) -> List<Long>,
+        type: ItemType,
+        place: (List<Long>, List<Long>, Set<Long>, Set<Long>) -> List<Long>,
     ): List<Long> {
-        val newItems = texts.map { ListItem(nextItemId++, it.trim(), isChecked = false, position = 0) }
+        val newItems = texts.map { ListItem(nextItemId++, it.trim(), isChecked = false, position = 0, type = type) }
         edit(listId) { list ->
-            val order = place(list.items.map { it.id }, newItems.map { it.id }, list.items.checkedIds())
-            list.copy(items = (list.items + newItems).inOrder(order))
+            val all = list.items + newItems
+            val order = place(list.items.map { it.id }, newItems.map { it.id }, list.items.checkedIds(), all.todoIds())
+            list.copy(items = all.inOrder(order))
         }
         return newItems.map { it.id }
+    }
+
+    override suspend fun setItemType(itemId: Long, type: ItemType) {
+        val listId = lists.value.values.firstOrNull { list -> list.items.any { it.id == itemId } }?.id ?: return
+        edit(listId) { list ->
+            val order = ItemOrdering.changeType(
+                list.items.map {
+                    it.id
+                },
+                itemId,
+                type == ItemType.TODO,
+                list.items.todoIds(),
+            )
+            val retyped = list.items.map {
+                if (it.id !=
+                    itemId
+                ) {
+                    it
+                } else {
+                    it.copy(type = type, quantity = it.quantity.takeIf { type == ItemType.PACK })
+                }
+            }
+            list.copy(items = retyped.inOrder(order))
+        }
     }
 
     override suspend fun updateItemText(itemId: Long, text: String) = editItem(itemId) { it.copy(text = text.trim()) }
@@ -111,23 +150,50 @@ class FakePackingListRepository : PackingListRepository {
     }
 
     override suspend fun moveItem(listId: Long, itemId: Long, beforeItemId: Long?) = edit(listId) { list ->
-        val order = ItemOrdering.move(list.items.map { it.id }, itemId, beforeItemId, list.items.checkedIds())
+        val order =
+            ItemOrdering.move(
+                list.items.map {
+                    it.id
+                },
+                itemId,
+                beforeItemId,
+                list.items.checkedIds(),
+                list.items.todoIds(),
+            )
         list.copy(items = list.items.inOrder(order))
     }
 
     override suspend fun setOrder(listId: Long, orderedItemIds: List<Long>) = edit(listId) { list ->
-        list.copy(items = list.items.inOrder(ItemOrdering.reorder(list.items.map { it.id }, orderedItemIds)))
+        list.copy(
+            items = list.items.inOrder(
+                ItemOrdering.reorder(
+                    list.items.map {
+                        it.id
+                    },
+                    orderedItemIds,
+                    list.items.todoIds(),
+                ),
+            ),
+        )
     }
 
     override suspend fun deleteItems(listId: Long, itemIds: Set<Long>) = edit(listId) { list ->
-        list.copy(items = list.items.filter { it.id !in itemIds }.renumbered())
+        val remaining = list.items.filter { it.id !in itemIds }
+        list.copy(items = remaining.inOrder(ItemOrdering.normalize(remaining.map { it.id }, remaining.todoIds())))
     }
 
     override suspend fun restoreItems(listId: Long, items: List<ListItem>) = edit(listId) { list ->
         val existing = list.items.map { it.id }.toSet()
         val toRestore = items.filter { it.id !in existing }
-        val order = ItemOrdering.restore(list.items.map { it.id }, toRestore.map { it.id to it.position })
-        list.copy(items = (list.items + toRestore).inOrder(order))
+        val all = list.items + toRestore
+        val order = ItemOrdering.restore(
+            list.items.map {
+                it.id
+            },
+            toRestore.map { it.id to it.position },
+            all.todoIds(),
+        )
+        list.copy(items = all.inOrder(order))
     }
 
     private fun edit(id: Long, touch: Boolean = true, transform: (PackingList) -> PackingList) {
@@ -156,15 +222,19 @@ private fun List<ListItem>.inOrder(order: List<Long>): List<ListItem> {
     return order.mapIndexed { index, id -> byId.getValue(id).copy(position = index) }
 }
 
-private fun List<ListItem>.renumbered() = mapIndexed { index, item -> item.copy(position = index) }
+private fun List<ListItem>.todoIds() = filter { it.type == ItemType.TODO }.map { it.id }.toSet()
 
-private fun PackingList.toSummary() = ListSummary(
-    id = id,
-    name = name,
-    checkedCount = items.count { it.isChecked },
-    totalCount = items.size,
-    previewItems = items.filter { !it.isChecked }.take(3).map { ItemPreview(it.text, it.quantity) },
-    updatedAt = updatedAt,
-    archivedAt = archivedAt,
-    tripDates = tripDates,
-)
+private fun PackingList.toSummary(): ListSummary {
+    val packing = items.filter { it.type == ItemType.PACK }
+    return ListSummary(
+        id = id,
+        name = name,
+        checkedCount = packing.count { it.isChecked },
+        totalCount = packing.size,
+        openTodoCount = items.count { it.type == ItemType.TODO && !it.isChecked },
+        previewItems = packing.filter { !it.isChecked }.take(3).map { ItemPreview(it.text, it.quantity) },
+        updatedAt = updatedAt,
+        archivedAt = archivedAt,
+        tripDates = tripDates,
+    )
+}

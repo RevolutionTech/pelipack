@@ -94,7 +94,88 @@ class ItemOrderingTest {
         assertThat(order).containsExactly(3L, 1L, 2L, 4L).inOrder()
     }
 
+    // To-dos (product spec §4.7): 10 and 11 are to-dos, 1-3 packing items.
+
+    @Test
+    fun `normalize puts to-dos first and keeps relative order within each type`() {
+        val order = ItemOrdering.normalize(listOf(1L, 10L, 2L, 11L, 3L), todos = TODOS)
+        assertThat(order).containsExactly(10L, 11L, 1L, 2L, 3L).inOrder()
+    }
+
+    @Test
+    fun `moving a packing item before a to-do keeps it in the packing items`() {
+        val order = ItemOrdering.move(listOf(10L, 11L, 1L, 2L, 3L), itemId = 3, beforeId = 10, todos = TODOS)
+        assertThat(order).containsExactly(10L, 11L, 1L, 2L, 3L).inOrder()
+    }
+
+    @Test
+    fun `moving a to-do to the end goes after the last unchecked to-do`() {
+        val order = ItemOrdering.move(listOf(10L, 11L, 1L, 2L), itemId = 10, beforeId = null, todos = TODOS)
+        assertThat(order).containsExactly(11L, 10L, 1L, 2L).inOrder()
+    }
+
+    @Test
+    fun `a new to-do with a packing anchor goes after the last unchecked to-do`() {
+        val order = ItemOrdering.insertAfter(listOf(10L, 11L, 1L, 2L), listOf(12L), afterId = 2, todos = TODOS + 12L)
+        assertThat(order).containsExactly(10L, 11L, 12L, 1L, 2L).inOrder()
+    }
+
+    @Test
+    fun `the first to-do goes at the very top`() {
+        val order = ItemOrdering.insertAfter(listOf(1L, 2L), listOf(12L), afterId = null, todos = setOf(12L))
+        assertThat(order).containsExactly(12L, 1L, 2L).inOrder()
+    }
+
+    @Test
+    fun `a packing item inserted with no anchor and no packing items goes after the to-dos`() {
+        val order = ItemOrdering.insertAfter(listOf(10L, 11L), listOf(1L), afterId = null, todos = TODOS)
+        assertThat(order).containsExactly(10L, 11L, 1L).inOrder()
+    }
+
+    @Test
+    fun `insert before the first packing item stays after the to-dos`() {
+        val order = ItemOrdering.insertBefore(listOf(10L, 1L, 2L), listOf(3L), beforeId = 1, todos = setOf(10L))
+        assertThat(order).containsExactly(10L, 3L, 1L, 2L).inOrder()
+    }
+
+    @Test
+    fun `making a packing item a to-do puts it after the last to-do`() {
+        val order = ItemOrdering.changeType(listOf(10L, 11L, 1L, 2L, 3L), itemId = 2, toTodo = true, todos = TODOS)
+        assertThat(order).containsExactly(10L, 11L, 2L, 1L, 3L).inOrder()
+    }
+
+    @Test
+    fun `making a to-do a packing item puts it before the first packing item`() {
+        val order = ItemOrdering.changeType(listOf(10L, 11L, 1L, 2L), itemId = 10, toTodo = false, todos = TODOS)
+        assertThat(order).containsExactly(11L, 10L, 1L, 2L).inOrder()
+    }
+
+    @Test
+    fun `restore and reorder never put a packing item above a to-do`() {
+        val restored = ItemOrdering.restore(listOf(10L, 1L), restored = listOf(2L to 0), todos = setOf(10L))
+        assertThat(restored).containsExactly(10L, 2L, 1L).inOrder()
+        val reordered = ItemOrdering.reorder(listOf(10L, 11L, 1L), desired = listOf(1L, 11L, 10L), todos = TODOS)
+        assertThat(reordered).containsExactly(11L, 10L, 1L).inOrder()
+    }
+
+    @Test
+    fun `every operation keeps to-dos first`() {
+        val todos = setOf(10L, 11L, 12L)
+        val start = listOf(10L, 11L, 12L, 1L, 2L, 3L)
+        val ids = start
+        val results = ids.flatMap { item ->
+            (ids + listOf<Long?>(null)).map { target -> ItemOrdering.move(start, item, target, setOf(2L, 11L), todos) }
+        } + ids.map { ItemOrdering.changeType(start, it, it !in todos, todos) }
+        results.forEach { order ->
+            assertThat(order.sorted()).isEqualTo(start.sorted())
+            val firstPack = order.indexOfFirst { it !in todos }
+            assertThat(order.drop(firstPack).none { it in todos }).isTrue()
+        }
+    }
+
     private companion object {
+        val TODOS = setOf(10L, 11L)
+
         const val A = 1L
         const val B = 2L
         const val C = 3L

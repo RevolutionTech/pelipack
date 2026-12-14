@@ -54,6 +54,14 @@ interface TemplateDao {
     @Query("UPDATE template_item SET text = :text WHERE id = :id")
     suspend fun updateItemText(id: Long, text: String)
 
+    /** To-dos have no quantity (product spec TD-8), so making one clears it. */
+    @Query(
+        "UPDATE template_item SET type = :type, " +
+            "quantity_kind = CASE WHEN :type = 'TODO' THEN NULL ELSE quantity_kind END, " +
+            "quantity_value = CASE WHEN :type = 'TODO' THEN NULL ELSE quantity_value END WHERE id = :id",
+    )
+    suspend fun setType(id: Long, type: String)
+
     @Query("UPDATE template_item SET quantity_kind = :kind, quantity_value = :value WHERE id = :id")
     suspend fun setQuantity(id: Long, kind: String?, value: Int?)
 
