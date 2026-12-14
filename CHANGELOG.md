@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+### Added
+- The pelican logo: the launcher icon (with a themed icon on Android 13+), a splash screen, and the full logo on the empty Lists screen.
+
+### Changed
+- The app is now called Pelipack. Updating keeps all lists and templates.
+- Pelipack brand colors on every phone, in light and dark theme: navy buttons and checkboxes, coral highlights, cream (or deep navy) backgrounds. The app no longer takes its colors from the wallpaper.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added

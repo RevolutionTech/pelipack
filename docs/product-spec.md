@@ -28,7 +28,7 @@ Keep checklist. Reusable **templates** (for example "Toiletries", "Beach",
 - Reminders or due dates. (Trip dates exist only to work out quantities; see §4.6.)
 - Template tags (for example *cold*, *international*). This is a candidate for a future iteration; see §9.
 - Categories or sections inside a list.
-- Wear OS, widgets, tablets-first layouts. The app MUST still work correctly on large screens (§7.4).
+- Wear OS, widgets, tablets-first layouts. The app MUST still work correctly on large screens (§7.5).
 
 ---
 
@@ -85,7 +85,7 @@ Archive ──► List editor (read-only)
 | L-6 | A FAB labelled "New list" MUST start the new list flow (§4.4). |
 | L-7 | Long-pressing a card MUST enter selection mode. Selection mode MUST offer **Archive** and **Delete** for the selected lists. |
 | L-8 | Archive MUST show a snackbar with **Undo**. Delete MUST ask for confirmation first. |
-| L-9 | Empty state: an illustration or icon, "No packing lists yet", and a prompt to tap "New list". |
+| L-9 | Empty state: the Pelipack logo (B-3), "No packing lists yet", and a prompt to tap "New list". |
 
 ### 4.2 List editor (Keep-style checklist)
 
@@ -130,7 +130,7 @@ The editor is a single scrolling screen: an editable **title**, the
 | E-30 | Each unchecked item MUST show a drag handle. Dragging the handle reorders the item among the unchecked items, with auto-scroll near the edges. |
 | E-31 | Long-pressing an item row (outside the text field) SHOULD also start a drag. |
 | E-32 | Checked items are not reorderable, as in Keep. |
-| E-33 | Reordering MUST be available without drag: TalkBack custom actions "Move up", "Move down", "Move to top" and "Move to bottom" (see §7.2). |
+| E-33 | Reordering MUST be available without drag: TalkBack custom actions "Move up", "Move down", "Move to top" and "Move to bottom" (see §7.3). |
 | E-34 | The new order MUST be saved when the drag ends. |
 
 #### 4.2.5 Bulk actions (top app bar overflow menu)
@@ -260,13 +260,28 @@ such as "Renew passport" or "Water the plants". To-dos come first, in lists and 
 ## 7. Cross-cutting requirements
 
 ### 7.1 Look and feel
-- Material 3 (Material You), with dynamic color on Android 12+ and a branded fallback palette.
+- Material 3 with the Pelipack brand colors on every Android version; no dynamic (wallpaper) color (§7.2, D-17).
 - Light and dark themes that follow the system setting.
 - Edge-to-edge layout with correct inset handling (IME, navigation bars, display cutouts).
 - Predictive back gesture support.
 - Motion: items animate when they are checked, unchecked, added, removed or reordered.
 
-### 7.2 Accessibility
+### 7.2 Brand
+
+The logo is a navy pelican with a coral beak beside a suitcase, with a coral paper plane on a
+dashed arc, on cream. Brand colors: navy `#142840`, coral `#FC6B5A`, cream `#F8F4EB`.
+
+| ID | Requirement |
+|---|---|
+| B-0 | The app is called **Pelipack**: the launcher label, the recent-apps entry and the system's app info show that name. The app ID stays `com.packinglist`, so upgrading from an earlier version keeps every list and template (D-16). |
+| B-1 | The launcher icon is the pelican-and-suitcase mark on cream as an adaptive icon, with a themed (monochrome) layer for Android 13+. It stays recognizable in every launcher shape. |
+| B-2 | Launching the app shows a splash screen with the mark on cream (light) or deep navy (dark), on every supported Android version. No white flash before the first screen. |
+| B-3 | The empty Lists screen (L-9) shows the full logo above "No packing lists yet"; in dark theme its navy is drawn in cream. TalkBack ignores the picture (it is decoration). |
+| B-4 | The app uses the brand color scheme in light and dark theme on every Android version: navy is the primary color (main buttons, checkboxes, progress bars); coral is the accent (the Packed mark, the "To do" heading, quantities); surfaces are cream in light theme and deep navy in dark theme (D-17, D-18). |
+| B-5 | Every text and icon color pair meets WCAG AA: 4.5:1 for text, 3:1 for icons and large text. Raw coral is never used for text on cream or white; text on coral is navy. |
+| B-6 | The system bars blend with the cream or deep-navy background, with icons that stay readable. |
+
+### 7.3 Accessibility
 - Every control has a content description. Checkboxes announce the item text and state.
 - Touch targets are at least 48dp.
 - Text scales up to 200% without clipping. Layouts use sp and avoid fixed heights.
@@ -274,10 +289,10 @@ such as "Renew passport" or "Water the plants". To-dos come first, in lists and 
 - Color is never the only way state is shown (checked items are also struck through).
 - The app passes the Accessibility Scanner and Compose a11y checks with no errors.
 
-### 7.3 Localization
+### 7.4 Localization
 - All user-facing strings live in string resources, with plurals where needed. English is the only v1 locale, but nothing may block adding more. RTL layouts MUST work.
 
-### 7.4 Device support
+### 7.5 Device support
 - Android 8.0 (API 26) and later.
 - Phones in portrait and landscape. Foldables and tablets MUST be usable; a two-pane layout is a v2 candidate.
 - State survives configuration changes and process death.
@@ -322,6 +337,11 @@ such as "Renew passport" or "Water the plants". To-dos come first, in lists and 
 | D-13 | How do list cards count to-dos? | Progress and "Packed" count packing items only; open to-dos show as "*k* to-dos left" (TD-11). |
 | D-14 | Is a to-do a duplicate of a packing item with the same text? | No: duplicates are merged per type (TD-9). |
 | D-15 | Seeded templates? | International gets two to-dos, "Check passport expiry" and "Tell your bank you're travelling". Existing installs are not changed (T-9). |
+| D-16 | Does the name Pelipack change the app ID? | No. The name users see changes; the app ID `com.packinglist`, code packages and module names do not, so upgrades keep their data (B-0). |
+| D-17 | Dynamic (wallpaper) color? | No: brand colors on every phone, so the app matches its logo. A setting can be added later if wanted (B-4). |
+| D-18 | Which brand color leads? | Navy is primary and coral is the accent; coral text uses a darker coral tone, and quantities are coral text rather than coral chips so they don't compete with item text (B-4, B-5). |
+| D-19 | Launcher icon? | A simplified mark (pelican and suitcase, no dashes or plane), which reads at launcher size; the full logo appears where there is room (B-1, B-3). |
+| D-20 | Does the "Packing lists" title become "Pelipack"? Add a wordmark? | No and no: screen titles say what is on the screen, and the app name is under the icon. |
 
 ### 9.2 Future ideas
 
