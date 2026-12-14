@@ -11,7 +11,7 @@ android {
         applicationId = "com.packinglist"
         versionCode = 1
         versionName = "0.1.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.packinglist.HiltTestRunner"
     }
 
     buildTypes {
@@ -24,6 +24,16 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Release signing is configured by CI from environment variables; never commit keys.
         }
+    }
+
+    // End-to-end tests live in src/sharedTest: they run on the JVM with Robolectric (`test`)
+    // and on a device or emulator (`connectedAndroidTest`), unchanged.
+    // Real text measurement and layout in Robolectric (the legacy mode measures text as zero width).
+    testOptions.unitTests.all { it.systemProperty("robolectric.graphicsMode", "NATIVE") }
+
+    sourceSets {
+        named("test") { kotlin.directories.add("src/sharedTest/kotlin") }
+        named("androidTest") { kotlin.directories.add("src/sharedTest/kotlin") }
     }
 }
 
@@ -45,4 +55,17 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(project(":core:testing"))
+    testImplementation(project(":core:database"))
+    testImplementation(libs.hilt.android.testing)
+    testImplementation(libs.androidx.test.ext.junit)
+    kspTest(libs.hilt.compiler)
+
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(project(":core:database"))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.hilt.android.testing)
+    androidTestImplementation(libs.truth)
+    kspAndroidTest(libs.hilt.compiler)
 }

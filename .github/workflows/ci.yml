@@ -29,11 +29,11 @@ jobs:
       - name: Format and static analysis
         run: ./gradlew ktlintCheck detekt lint
 
-      - name: Unit, Robolectric and screenshot tests
+      - name: Unit, Robolectric, end-to-end and screenshot tests
         run: ./gradlew test verifyRoborazziDebug
 
-      - name: Release build (R8)
-        run: ./gradlew assembleRelease
+      - name: Release build (R8) and device test APK
+        run: ./gradlew assembleRelease assembleDebugAndroidTest
 
       - name: Upload reports
         if: failure()

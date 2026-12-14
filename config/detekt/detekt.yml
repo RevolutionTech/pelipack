@@ -6,6 +6,9 @@ naming:
     excludes: ['**/navigation/**']
   FunctionNaming:
     ignoreAnnotated: ['Composable']
+    # Test sources. Shared end-to-end tests also run on devices below API 30, where test names
+    # with spaces are invalid, so they use requirementId_description names instead.
+    excludes: ['**/test/**', '**/androidTest/**', '**/sharedTest/**']
   TopLevelPropertyNaming:
     constantPattern: '[A-Z][A-Za-z0-9_]*'
 
@@ -20,13 +23,15 @@ complexity:
     thresholdInFiles: 25
     # DAOs and repositories expose one function per query or write; splitting them would scatter one table's API.
     thresholdInInterfaces: 25
+    # The end-to-end robot is a flat vocabulary of user actions.
+    excludes: ['**/test/**', '**/androidTest/**', '**/sharedTest/**']
     ignorePrivate: true
 
 style:
   MagicNumber:
     ignorePropertyDeclaration: true
     ignoreCompanionObjectPropertyDeclaration: true
-    excludes: ['**/test/**', '**/androidTest/**', '**/designsystem/**', '**/*Screen.kt', '**/*Preview*.kt', '**/core/testing/**']
+    excludes: ['**/test/**', '**/androidTest/**', '**/sharedTest/**', '**/designsystem/**', '**/*Screen.kt', '**/*Preview*.kt', '**/core/testing/**']
   UnusedPrivateMember:
     ignoreAnnotated: ['Preview', 'PreviewLightDark', 'PreviewFontScale']
   ReturnCount:

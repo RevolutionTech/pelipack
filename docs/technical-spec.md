@@ -355,7 +355,7 @@ class UndoHistory(private val capacity: Int = 50) {
 | Migration | `core:database/src/androidTest` | `MigrationTestHelper` for every schema version from 1 to current. Starts with schema version 2. |
 | UI (Compose) | `feature:*/src/test` (Robolectric) | Screen behavior from the acceptance scenarios: check/uncheck movement, Enter creates an item, Backspace deletes an empty one, uncheck all + undo, picker ordering. |
 | Screenshot | Roborazzi | Each screen in light, dark and 200% font. |
-| End-to-end | `app/src/androidTest` (planned) | One happy path: create templates → new list from 2 templates → pack → uncheck all → archive. |
+| End-to-end | `app/src/sharedTest` (runs as Robolectric `test` and device `androidTest`) | The real app with Hilt and an on-disk Room database, fresh per test, driven through visible text and accessibility labels (`PackingListRobot`). Covers acceptance scenarios 1–4 and 6–8 plus key L-, N-, E-, T- and A- requirements. Scenario 5 (process death) needs a device and is not automated yet. |
 
 Rules:
 - Use **fakes, not mocks**, for repositories. Fakes live in `core:testing`.

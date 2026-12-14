@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- "Add item" and Enter at the end of an item did nothing: the new empty item was discarded as soon as it appeared.
+- TalkBack read the "New list" and "New template" buttons without a label.
+- TalkBack did not announce whether items in an archived list were checked.
+
+### Added
+- End-to-end tests covering the acceptance scenarios, runnable on the JVM and on devices.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added
