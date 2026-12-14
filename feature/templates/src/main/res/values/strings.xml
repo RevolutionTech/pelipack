@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="templates_title">Templates</string>
+    <string name="templates_new">New template</string>
+    <string name="templates_create">Create template</string>
+    <string name="templates_untitled">Untitled template</string>
+    <string name="templates_empty_title">No templates yet</string>
+    <string name="templates_empty_body">Reusable groups of items, like Toiletries or Camping gear. Combine several when starting a new list.</string>
+    <string name="templates_reorder">Drag to reorder</string>
+    <string name="templates_move_up">Move up</string>
+    <string name="templates_move_down">Move down</string>
+    <string name="templates_move_to_top">Move to top</string>
+    <string name="templates_move_to_bottom">Move to bottom</string>
+    <plurals name="templates_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+</resources>

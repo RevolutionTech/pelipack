@@ -1,0 +1,254 @@
+package com.packinglist.feature.editor
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+
+/** Accessibility moves available for an item (E-33). */
+internal data class MoveActions(val canMoveUp: Boolean, val canMoveDown: Boolean, val onMove: (MoveDirection) -> Unit)
+
+/**
+ * One checklist line: drag handle, checkbox (lists only), inline text field and, while focused,
+ * a delete button (product spec E-20 – E-24).
+ */
+@Composable
+internal fun ChecklistRow(
+    item: EditorItem,
+    showCheckbox: Boolean,
+    readOnly: Boolean,
+    isFocused: Boolean,
+    focusRequest: FocusRequest?,
+    onTextChange: (String) -> Unit,
+    onCheckedChange: (Boolean) -> Unit,
+    onFocusChange: (Boolean) -> Unit,
+    onBackspaceWhenEmpty: () -> Unit,
+    onDelete: () -> Unit,
+    onConsumeFocusRequest: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    dragHandleModifier: Modifier? = null,
+    isDragging: Boolean = false,
+    moveActions: MoveActions? = null,
+) {
+    val state = rememberTextFieldState(item.text)
+    val focusRequester = remember { FocusRequester() }
+    ItemTextSync(
+        state = state,
+        item = item,
+        focusRequester = focusRequester,
+        focusRequest = focusRequest,
+        onTextChange = onTextChange,
+        onConsumeFocusRequest = onConsumeFocusRequest,
+    )
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        tonalElevation = if (isDragging) 4.dp else 0.dp,
+        shadowElevation = if (isDragging) 4.dp else 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DragHandleSlot(showHandle = dragHandleModifier != null, modifier = dragHandleModifier ?: Modifier)
+            if (showCheckbox) {
+                val description = item.text.ifBlank { stringResource(R.string.editor_item_hint) }
+                Checkbox(
+                    checked = item.isChecked,
+                    onCheckedChange = if (readOnly) null else onCheckedChange,
+                    enabled = !readOnly,
+                    modifier = Modifier.semantics { contentDescription = description },
+                )
+            }
+            ItemTextField(
+                state = state,
+                isChecked = item.isChecked,
+                readOnly = readOnly,
+                moveActions = moveActions,
+                onFocusChange = onFocusChange,
+                onBackspaceWhenEmpty = onBackspaceWhenEmpty,
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(focusRequester),
+            )
+            if (isFocused && !readOnly) {
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.editor_delete_item))
+                }
+            }
+        }
+    }
+}
+
+/** Keeps the field and the ViewModel in step, and applies focus requests aimed at this item. */
+@Composable
+private fun ItemTextSync(
+    state: TextFieldState,
+    item: EditorItem,
+    focusRequester: FocusRequester,
+    focusRequest: FocusRequest?,
+    onTextChange: (String) -> Unit,
+    onConsumeFocusRequest: (Long) -> Unit,
+) {
+    val currentItemText by rememberUpdatedState(item.text)
+    val currentOnTextChange by rememberUpdatedState(onTextChange)
+    val currentOnConsumeFocusRequest by rememberUpdatedState(onConsumeFocusRequest)
+
+    // Text can change from outside the field (undo, redo, Enter splitting this item).
+    LaunchedEffect(item.text) {
+        if (state.text.toString() != item.text) state.setTextAndPlaceCursorAtEnd(item.text)
+    }
+    // Report the user's edits. A newline means Enter or a multi-line paste: the ViewModel splits it.
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text == currentItemText) return@collect
+            currentOnTextChange(text)
+            if ('\n' in text) state.setTextAndPlaceCursorAtEnd(text.substringBefore('\n'))
+        }
+    }
+    LaunchedEffect(focusRequest?.token) {
+        val request = focusRequest ?: return@LaunchedEffect
+        if (request.target != FieldTarget.Item(item.id)) return@LaunchedEffect
+        withFrameNanos { } // Wait until the field is attached before focusing it.
+        val cursor = (request.cursor ?: state.text.length).coerceIn(0, state.text.length)
+        state.edit { selection = TextRange(cursor) }
+        focusRequester.requestFocus()
+        currentOnConsumeFocusRequest(request.token)
+    }
+}
+
+/** The drag handle, or an empty slot of the same size so text stays aligned (read-only, checked section). */
+@Composable
+private fun DragHandleSlot(showHandle: Boolean, modifier: Modifier = Modifier) {
+    if (showHandle) {
+        Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Filled.DragIndicator,
+                contentDescription = stringResource(R.string.editor_reorder),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    } else {
+        Box(modifier.size(48.dp))
+    }
+}
+
+@Composable
+private fun ItemTextField(
+    state: TextFieldState,
+    isChecked: Boolean,
+    readOnly: Boolean,
+    moveActions: MoveActions?,
+    onFocusChange: (Boolean) -> Unit,
+    onBackspaceWhenEmpty: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val moveLabels = MoveLabels.current()
+    val textColor =
+        if (isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    BasicTextField(
+        state = state,
+        readOnly = readOnly,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(
+            color = textColor,
+            textDecoration = if (isChecked) TextDecoration.LineThrough else null,
+        ),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = modifier
+            .padding(vertical = 12.dp, horizontal = 4.dp)
+            .onFocusChanged { onFocusChange(it.isFocused) }
+            .onPreviewKeyEvent { event ->
+                val isBackspace = event.type == KeyEventType.KeyDown && event.key == Key.Backspace
+                val handled = isBackspace && state.text.isEmpty() && !readOnly
+                if (handled) onBackspaceWhenEmpty()
+                handled
+            }.semantics {
+                if (moveActions != null) customActions = moveLabels.actionsFor(moveActions)
+            },
+        decorator = { innerTextField ->
+            Box {
+                if (state.text.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.editor_item_hint),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                innerTextField()
+            }
+        },
+    )
+}
+
+/** Localized labels for the accessibility move actions. */
+internal class MoveLabels(
+    private val up: String,
+    private val down: String,
+    private val top: String,
+    private val bottom: String,
+) {
+    fun actionsFor(actions: MoveActions): List<CustomAccessibilityAction> = buildList {
+        if (actions.canMoveUp) {
+            add(CustomAccessibilityAction(up) { actions.onMove(MoveDirection.UP).let { true } })
+            add(CustomAccessibilityAction(top) { actions.onMove(MoveDirection.TOP).let { true } })
+        }
+        if (actions.canMoveDown) {
+            add(CustomAccessibilityAction(down) { actions.onMove(MoveDirection.DOWN).let { true } })
+            add(CustomAccessibilityAction(bottom) { actions.onMove(MoveDirection.BOTTOM).let { true } })
+        }
+    }
+
+    companion object {
+        @Composable
+        fun current() = MoveLabels(
+            up = stringResource(R.string.editor_move_up),
+            down = stringResource(R.string.editor_move_down),
+            top = stringResource(R.string.editor_move_to_top),
+            bottom = stringResource(R.string.editor_move_to_bottom),
+        )
+    }
+}

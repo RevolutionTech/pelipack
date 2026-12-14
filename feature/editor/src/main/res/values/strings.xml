@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Top app bar -->
+    <string name="editor_back">Back</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_more">More options</string>
+
+    <!-- Overflow menu -->
+    <string name="editor_uncheck_all">Uncheck all items</string>
+    <string name="editor_save_as_template">Save as template</string>
+    <string name="editor_duplicate">Duplicate</string>
+    <string name="editor_duplicate_as_new">Duplicate as new list</string>
+    <string name="editor_archive">Archive</string>
+    <string name="editor_unarchive">Unarchive</string>
+    <string name="editor_delete">Delete</string>
+    <string name="editor_cancel">Cancel</string>
+
+    <!-- Fields and rows -->
+    <string name="editor_title_hint">Title</string>
+    <string name="editor_template_name_hint">Template name</string>
+    <string name="editor_item_hint">List item</string>
+    <string name="editor_add_item">Add item</string>
+    <string name="editor_delete_item">Delete item</string>
+    <string name="editor_reorder">Drag to reorder</string>
+    <string name="editor_show_checked">Show checked items</string>
+    <string name="editor_hide_checked">Hide checked items</string>
+    <string name="editor_archived_banner">This list is archived</string>
+    <plurals name="editor_checked_items">
+        <item quantity="one">%d checked item</item>
+        <item quantity="other">%d checked items</item>
+    </plurals>
+
+    <!-- Accessibility reorder actions -->
+    <string name="editor_move_up">Move up</string>
+    <string name="editor_move_down">Move down</string>
+    <string name="editor_move_to_top">Move to top</string>
+    <string name="editor_move_to_bottom">Move to bottom</string>
+
+    <!-- Delete confirmation -->
+    <string name="editor_delete_list_title">Delete this list?</string>
+    <string name="editor_delete_list_text">This can\'t be undone.</string>
+    <string name="editor_delete_template_title">Delete this template?</string>
+    <string name="editor_delete_template_text">Lists already created from it won\'t change. This can\'t be undone.</string>
+
+    <!-- Snackbars -->
+    <string name="editor_item_deleted">Item deleted</string>
+    <string name="editor_list_archived">List archived</string>
+    <string name="editor_list_unarchived">List unarchived</string>
+    <string name="editor_template_saved">Saved as template</string>
+    <plurals name="editor_unchecked_items">
+        <item quantity="one">Unchecked %d item</item>
+        <item quantity="other">Unchecked %d items</item>
+    </plurals>
+</resources>

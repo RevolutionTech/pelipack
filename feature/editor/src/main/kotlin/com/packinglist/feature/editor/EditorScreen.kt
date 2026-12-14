@@ -1,0 +1,482 @@
+package com.packinglist.feature.editor
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLengthTrim
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.packinglist.core.designsystem.component.ConfirmDialog
+import com.packinglist.core.designsystem.component.ReorderableRow
+import com.packinglist.core.designsystem.component.rememberReorderState
+import com.packinglist.core.model.ContentLimits
+import com.packinglist.core.ui.LocalSnackbarHostState
+
+@Composable
+internal fun EditorRoute(
+    onBack: () -> Unit,
+    onOpenList: (Long) -> Unit,
+    onOpenTemplate: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: EditorViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentOnBack by rememberUpdatedState(onBack)
+    val currentOnOpenList by rememberUpdatedState(onOpenList)
+    val currentOnOpenTemplate by rememberUpdatedState(onOpenTemplate)
+
+    LaunchedEffect(viewModel) {
+        viewModel.eventFlow.collect { event ->
+            when (event) {
+                EditorEvent.NavigateBack -> currentOnBack()
+                is EditorEvent.OpenList -> currentOnOpenList(event.id)
+                is EditorEvent.OpenTemplate -> currentOnOpenTemplate(event.id)
+            }
+        }
+    }
+    LaunchedEffect(uiState.isMissing) {
+        if (uiState.isMissing) currentOnBack()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onStop() }
+
+    val actions = remember(viewModel, onBack) {
+        EditorActions(
+            onBack = onBack,
+            onTitleChange = viewModel::onTitleChange,
+            onTitleImeAction = viewModel::onTitleImeAction,
+            onItemTextChange = viewModel::onItemTextChange,
+            onItemFocusChange = viewModel::onItemFocusChange,
+            onBackspaceInEmptyItem = viewModel::onBackspaceInEmptyItem,
+            onCheckedChange = viewModel::onCheckedChange,
+            onDeleteItem = viewModel::onDeleteItem,
+            onAddItem = viewModel::onAddItem,
+            onToggleCheckedSection = viewModel::onToggleCheckedSection,
+            onDragMove = viewModel::onDragMove,
+            onDragStop = viewModel::onDragStop,
+            onMoveItem = viewModel::onMoveItem,
+            onConsumeFocusRequest = viewModel::onConsumeFocusRequest,
+            onUndo = viewModel::onUndo,
+            onRedo = viewModel::onRedo,
+            onUncheckAll = viewModel::onUncheckAll,
+            onSaveAsTemplate = viewModel::onSaveAsTemplate,
+            onDuplicate = viewModel::onDuplicate,
+            onArchive = viewModel::onArchive,
+            onUnarchive = viewModel::onUnarchive,
+            onDelete = viewModel::onDelete,
+        )
+    }
+    EditorScreen(uiState = uiState, actions = actions, modifier = modifier)
+}
+
+@Composable
+fun EditorScreen(uiState: EditorUiState, actions: EditorActions, modifier: Modifier = Modifier) {
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            EditorTopBar(uiState = uiState, actions = actions, onRequestDelete = { showDeleteDialog = true })
+        },
+        snackbarHost = { SnackbarHost(LocalSnackbarHostState.current) },
+    ) { padding ->
+        if (uiState.isLoading) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else {
+            EditorContent(uiState = uiState, actions = actions, contentPadding = padding)
+        }
+    }
+    if (showDeleteDialog) {
+        ConfirmDialog(
+            title = stringResource(
+                if (uiState.isTemplate) R.string.editor_delete_template_title else R.string.editor_delete_list_title,
+            ),
+            text = stringResource(
+                if (uiState.isTemplate) R.string.editor_delete_template_text else R.string.editor_delete_list_text,
+            ),
+            confirmLabel = stringResource(R.string.editor_delete),
+            dismissLabel = stringResource(R.string.editor_cancel),
+            onConfirm = {
+                showDeleteDialog = false
+                actions.onDelete()
+            },
+            onDismiss = { showDeleteDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun EditorContent(uiState: EditorUiState, actions: EditorActions, contentPadding: PaddingValues) {
+    val listState = rememberLazyListState()
+    val reorderState = rememberReorderState(listState, actions.onDragMove)
+    val readOnly = uiState.isReadOnly
+    val showCheckbox = !uiState.isTemplate
+
+    // Bring a field that is about to be focused into view (it may not be composed yet).
+    LaunchedEffect(uiState.focusRequest?.token) {
+        val target = uiState.focusRequest?.target as? FieldTarget.Item ?: return@LaunchedEffect
+        val key: Any = target.id
+        if (listState.layoutInfo.visibleItemsInfo.none { it.key == key }) {
+            val offset = if (readOnly) 2 else 1
+            val index = uiState.uncheckedItems.indexOfFirst { it.id == target.id }
+            if (index >= 0) listState.animateScrollToItem(index + offset)
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(bottom = 96.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .consumeWindowInsets(contentPadding)
+            .imePadding(),
+    ) {
+        if (uiState.isArchived) {
+            item(key = "archived_banner") { ArchivedBanner(onUnarchive = actions.onUnarchive) }
+        }
+        item(key = "title") {
+            TitleField(
+                title = uiState.title,
+                isTemplate = uiState.isTemplate,
+                readOnly = readOnly,
+                focusRequest = uiState.focusRequest,
+                onTitleChange = actions.onTitleChange,
+                onImeAction = actions.onTitleImeAction,
+                onConsumeFocusRequest = actions.onConsumeFocusRequest,
+            )
+        }
+        val unchecked = uiState.uncheckedItems
+        items(unchecked, key = { it.id }) { item ->
+            val index = unchecked.indexOf(item)
+            ReorderableRow(state = reorderState, key = item.id, enabled = !readOnly) { isDragging ->
+                ChecklistRow(
+                    item = item,
+                    showCheckbox = showCheckbox,
+                    readOnly = readOnly,
+                    isFocused = uiState.focusedItemId == item.id,
+                    focusRequest = uiState.focusRequest,
+                    onTextChange = { actions.onItemTextChange(item.id, it) },
+                    onCheckedChange = { actions.onCheckedChange(item.id, it) },
+                    onFocusChange = { actions.onItemFocusChange(item.id, it) },
+                    onBackspaceWhenEmpty = { actions.onBackspaceInEmptyItem(item.id) },
+                    onDelete = { actions.onDeleteItem(item.id) },
+                    onConsumeFocusRequest = actions.onConsumeFocusRequest,
+                    dragHandleModifier = if (readOnly) null else Modifier.dragHandle(actions.onDragStop),
+                    isDragging = isDragging,
+                    moveActions = if (readOnly) {
+                        null
+                    } else {
+                        MoveActions(
+                            canMoveUp = index > 0,
+                            canMoveDown = index < unchecked.lastIndex,
+                            onMove = { actions.onMoveItem(item.id, it) },
+                        )
+                    },
+                )
+            }
+        }
+        if (!readOnly) {
+            item(key = "add_item") { AddItemRow(onClick = actions.onAddItem) }
+        }
+        if (uiState.checkedItems.isNotEmpty()) {
+            item(key = "checked_header") {
+                CheckedHeader(
+                    count = uiState.checkedItems.size,
+                    expanded = uiState.checkedSectionExpanded,
+                    onToggle = actions.onToggleCheckedSection,
+                )
+            }
+            if (uiState.checkedSectionExpanded) {
+                items(uiState.checkedItems, key = { it.id }) { item ->
+                    ChecklistRow(
+                        item = item,
+                        showCheckbox = showCheckbox,
+                        readOnly = readOnly,
+                        isFocused = uiState.focusedItemId == item.id,
+                        focusRequest = uiState.focusRequest,
+                        onTextChange = { actions.onItemTextChange(item.id, it) },
+                        onCheckedChange = { actions.onCheckedChange(item.id, it) },
+                        onFocusChange = { actions.onItemFocusChange(item.id, it) },
+                        onBackspaceWhenEmpty = { actions.onBackspaceInEmptyItem(item.id) },
+                        onDelete = { actions.onDeleteItem(item.id) },
+                        onConsumeFocusRequest = actions.onConsumeFocusRequest,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditorTopBar(uiState: EditorUiState, actions: EditorActions, onRequestDelete: () -> Unit) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    TopAppBar(
+        title = {},
+        navigationIcon = {
+            IconButton(onClick = actions.onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.editor_back))
+            }
+        },
+        actions = {
+            if (!uiState.isReadOnly && !uiState.isLoading) {
+                IconButton(onClick = actions.onUndo, enabled = uiState.canUndo) {
+                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = stringResource(R.string.editor_undo))
+                }
+                IconButton(onClick = actions.onRedo, enabled = uiState.canRedo) {
+                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = stringResource(R.string.editor_redo))
+                }
+            }
+            Box {
+                IconButton(onClick = { menuExpanded = true }, enabled = !uiState.isLoading) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.editor_more))
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    val close = { action: () -> Unit ->
+                        {
+                            menuExpanded = false
+                            action()
+                        }
+                    }
+                    when {
+                        uiState.isTemplate -> {
+                            MenuItem(R.string.editor_duplicate, close(actions.onDuplicate))
+                        }
+
+                        uiState.isArchived -> {
+                            MenuItem(R.string.editor_unarchive, close(actions.onUnarchive))
+                            MenuItem(R.string.editor_duplicate_as_new, close(actions.onDuplicate))
+                        }
+
+                        else -> {
+                            MenuItem(
+                                R.string.editor_uncheck_all,
+                                close(actions.onUncheckAll),
+                                enabled = uiState.checkedItems.isNotEmpty(),
+                            )
+                            MenuItem(R.string.editor_save_as_template, close(actions.onSaveAsTemplate))
+                            MenuItem(R.string.editor_duplicate, close(actions.onDuplicate))
+                            MenuItem(R.string.editor_archive, close(actions.onArchive))
+                        }
+                    }
+                    MenuItem(R.string.editor_delete, close(onRequestDelete))
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun MenuItem(label: Int, onClick: () -> Unit, enabled: Boolean = true) {
+    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = onClick, enabled = enabled)
+}
+
+@Composable
+private fun TitleField(
+    title: String,
+    isTemplate: Boolean,
+    readOnly: Boolean,
+    focusRequest: FocusRequest?,
+    onTitleChange: (String) -> Unit,
+    onImeAction: () -> Unit,
+    onConsumeFocusRequest: (Long) -> Unit,
+) {
+    val state = rememberTextFieldState(title)
+    val focusRequester = remember { FocusRequester() }
+    val currentTitle by rememberUpdatedState(title)
+    val currentOnTitleChange by rememberUpdatedState(onTitleChange)
+    val currentOnConsumeFocusRequest by rememberUpdatedState(onConsumeFocusRequest)
+    LaunchedEffect(title) {
+        if (state.text.toString() != title) state.setTextAndPlaceCursorAtEnd(title)
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { if (it != currentTitle) currentOnTitleChange(it) }
+    }
+    LaunchedEffect(focusRequest?.token) {
+        val request = focusRequest ?: return@LaunchedEffect
+        if (request.target != FieldTarget.Title) return@LaunchedEffect
+        withFrameNanos { }
+        state.edit { selection = TextRange(length) }
+        focusRequester.requestFocus()
+        currentOnConsumeFocusRequest(request.token)
+    }
+    val hint = stringResource(if (isTemplate) R.string.editor_template_name_hint else R.string.editor_title_hint)
+    BasicTextField(
+        state = state,
+        readOnly = readOnly,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        inputTransformation = InputTransformation.maxLengthTrim(ContentLimits.MAX_NAME_LENGTH),
+        textStyle = MaterialTheme.typography.headlineSmall.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Sentences,
+            imeAction = ImeAction.Next,
+        ),
+        onKeyboardAction = { onImeAction() },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .focusRequester(focusRequester)
+            .semantics { heading() },
+        decorator = { inner ->
+            Box {
+                if (state.text.isEmpty()) {
+                    Text(
+                        text = hint,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                inner()
+            }
+        },
+    )
+}
+
+@Composable
+private fun AddItemRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 48.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            text = stringResource(R.string.editor_add_item),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun CheckedHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
+    Column {
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(
+                        if (expanded) R.string.editor_hide_checked else R.string.editor_show_checked,
+                    ),
+                    onClick = onToggle,
+                )
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(
+                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = pluralStringResource(R.plurals.editor_checked_items, count, count),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArchivedBanner(onUnarchive: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Outlined.Inventory2, contentDescription = null)
+            Text(
+                text = stringResource(R.string.editor_archived_banner),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onUnarchive) { Text(stringResource(R.string.editor_unarchive)) }
+        }
+    }
+}

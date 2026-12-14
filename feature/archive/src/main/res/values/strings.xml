@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="archive_title">Archive</string>
+    <string name="archive_empty_title">Archived lists appear here</string>
+    <string name="archive_unarchive">Unarchive</string>
+    <string name="archive_delete">Delete permanently</string>
+    <string name="archive_cancel">Cancel</string>
+    <string name="archive_undo">Undo</string>
+    <string name="archive_delete_text">This can\'t be undone.</string>
+    <plurals name="archive_delete_title">
+        <item quantity="one">Delete %d list permanently?</item>
+        <item quantity="other">Delete %d lists permanently?</item>
+    </plurals>
+    <plurals name="archive_unarchived">
+        <item quantity="one">List unarchived</item>
+        <item quantity="other">%d lists unarchived</item>
+    </plurals>
+</resources>

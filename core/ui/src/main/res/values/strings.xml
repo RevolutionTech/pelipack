@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_ui_untitled_list">Untitled list</string>
+    <string name="core_ui_packed">Packed</string>
+    <string name="core_ui_no_items">No items</string>
+    <string name="core_ui_select">Select</string>
+    <string name="core_ui_clear_selection">Clear selection</string>
+    <plurals name="core_ui_packed_progress">
+        <item quantity="one">%1$d of %2$d packed</item>
+        <item quantity="other">%1$d of %2$d packed</item>
+    </plurals>
+    <plurals name="core_ui_selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+</resources>

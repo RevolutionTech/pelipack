@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Example templates created on first launch (product spec T-9). -->
+    <string name="seed_template_essentials">Essentials</string>
+    <string-array name="seed_template_essentials_items">
+        <item>Phone</item>
+        <item>Phone charger</item>
+        <item>Wallet</item>
+        <item>Keys</item>
+        <item>ID</item>
+        <item>Medication</item>
+        <item>Toothbrush</item>
+        <item>Toothpaste</item>
+        <item>Change of clothes</item>
+    </string-array>
+
+    <string name="seed_template_work">Work</string>
+    <string-array name="seed_template_work_items">
+        <item>Laptop</item>
+        <item>Laptop charger</item>
+        <item>Work badge</item>
+        <item>Notebook</item>
+        <item>Pen</item>
+        <item>Headphones</item>
+        <item>Business attire</item>
+    </string-array>
+
+    <string name="seed_template_international">International</string>
+    <string-array name="seed_template_international_items">
+        <item>Passport</item>
+        <item>Visa documents</item>
+        <item>Travel adapter</item>
+        <item>Foreign currency</item>
+        <item>Travel insurance details</item>
+        <item>Copies of documents</item>
+    </string-array>
+</resources>

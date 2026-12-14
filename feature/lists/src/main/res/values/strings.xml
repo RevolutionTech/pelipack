@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lists_title">Packing lists</string>
+    <string name="lists_new_list">New list</string>
+    <string name="lists_empty_title">No packing lists yet</string>
+    <string name="lists_empty_body">Tap New list to start one from your templates.</string>
+    <string name="lists_archive">Archive</string>
+    <string name="lists_delete">Delete</string>
+    <string name="lists_cancel">Cancel</string>
+    <string name="lists_undo">Undo</string>
+    <string name="lists_delete_text">This can\'t be undone.</string>
+    <plurals name="lists_delete_title">
+        <item quantity="one">Delete %d list?</item>
+        <item quantity="other">Delete %d lists?</item>
+    </plurals>
+    <plurals name="lists_archived">
+        <item quantity="one">List archived</item>
+        <item quantity="other">%d lists archived</item>
+    </plurals>
+
+    <!-- New list sheet -->
+    <string name="lists_name_label">List name (optional)</string>
+    <string name="lists_templates_heading">Start from templates</string>
+    <string name="lists_untitled_template">Untitled template</string>
+    <string name="lists_blank_list_summary">No templates selected: you\'ll start with a blank list.</string>
+    <string name="lists_no_templates_hint">Templates are reusable groups of items. Create some to start lists faster.</string>
+    <string name="lists_go_to_templates">Go to Templates</string>
+    <string name="lists_create">Create</string>
+    <plurals name="lists_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <plurals name="lists_template_count">
+        <item quantity="one">%d template</item>
+        <item quantity="other">%d templates</item>
+    </plurals>
+    <plurals name="lists_items_from_templates">
+        <item quantity="one">%1$d item from %2$s</item>
+        <item quantity="other">%1$d items from %2$s</item>
+    </plurals>
+</resources>

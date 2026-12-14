@@ -1,0 +1,22 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "schedule": ["before 6am on monday"],
+  "packageRules": [
+    {
+      "description": "AGP, Kotlin, KSP and the Compose BOM are upgraded on their own (AGENTS.md).",
+      "matchPackageNames": ["com.android.tools.build:gradle", "/^org\\.jetbrains\\.kotlin/", "/^com\\.google\\.devtools\\.ksp/", "androidx.compose:compose-bom"],
+      "groupName": "toolchain"
+    },
+    {
+      "description": "Kotlin stays on 2.4.x until Hilt can read 2.5 metadata.",
+      "matchPackageNames": ["/^org\\.jetbrains\\.kotlin/"],
+      "allowedVersions": "<2.5"
+    },
+    {
+      "description": "compose-rules 0.5+ needs detekt 2.",
+      "matchPackageNames": ["io.nlopez.compose.rules:detekt"],
+      "allowedVersions": "<0.5"
+    }
+  ]
+}

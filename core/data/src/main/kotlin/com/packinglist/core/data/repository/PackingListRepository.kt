@@ -1,0 +1,50 @@
+package com.packinglist.core.data.repository
+
+import com.packinglist.core.model.ListItem
+import com.packinglist.core.model.ListSummary
+import com.packinglist.core.model.PackingList
+import kotlinx.coroutines.flow.Flow
+
+/** Packing lists and their items. Every write that touches a list bumps its updated time. */
+interface PackingListRepository {
+    fun observeActiveSummaries(): Flow<List<ListSummary>>
+
+    fun observeArchivedSummaries(): Flow<List<ListSummary>>
+
+    fun observeList(id: Long): Flow<PackingList?>
+
+    suspend fun getList(id: Long): PackingList?
+
+    suspend fun createList(name: String, itemTexts: List<String>): Long
+
+    suspend fun rename(id: Long, name: String)
+
+    suspend fun setArchived(ids: Set<Long>, archived: Boolean)
+
+    suspend fun delete(ids: Set<Long>)
+
+    /** Copies a list as a new active list. */
+    suspend fun duplicate(id: Long, uncheckAll: Boolean = true): Long
+
+    suspend fun setCheckedSectionExpanded(id: Long, expanded: Boolean)
+
+    /** Inserts after [afterItemId], or after the last unchecked item when null. Returns new IDs in order. */
+    suspend fun insertItems(listId: Long, afterItemId: Long?, texts: List<String>): List<Long>
+
+    suspend fun updateItemText(itemId: Long, text: String)
+
+    suspend fun setChecked(itemId: Long, checked: Boolean)
+
+    suspend fun setCheckedStates(listId: Long, states: Map<Long, Boolean>)
+
+    /** Moves [itemId] directly before [beforeItemId], or after the last unchecked item when null. */
+    suspend fun moveItem(listId: Long, itemId: Long, beforeItemId: Long?)
+
+    /** Writes a full order (used by undo/redo of moves). */
+    suspend fun setOrder(listId: Long, orderedItemIds: List<Long>)
+
+    suspend fun deleteItems(listId: Long, itemIds: Set<Long>)
+
+    /** Re-inserts deleted items with their IDs, text, checked state and positions (undo). */
+    suspend fun restoreItems(listId: Long, items: List<ListItem>)
+}

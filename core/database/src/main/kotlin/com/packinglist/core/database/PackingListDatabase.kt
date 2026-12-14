@@ -1,0 +1,36 @@
+package com.packinglist.core.database
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import com.packinglist.core.database.dao.PackingListDao
+import com.packinglist.core.database.dao.TemplateDao
+import com.packinglist.core.database.model.ListItemEntity
+import com.packinglist.core.database.model.PackingListEntity
+import com.packinglist.core.database.model.TemplateEntity
+import com.packinglist.core.database.model.TemplateItemEntity
+
+/**
+ * The app's single source of truth.
+ *
+ * Every schema change needs a version bump and an AutoMigration or tested Migration.
+ * Destructive migration is forbidden (see AGENTS.md).
+ */
+@Database(
+    entities = [
+        PackingListEntity::class,
+        ListItemEntity::class,
+        TemplateEntity::class,
+        TemplateItemEntity::class,
+    ],
+    version = 1,
+    exportSchema = true,
+)
+abstract class PackingListDatabase : RoomDatabase() {
+    abstract fun packingListDao(): PackingListDao
+
+    abstract fun templateDao(): TemplateDao
+
+    companion object {
+        const val NAME = "packing-list.db"
+    }
+}

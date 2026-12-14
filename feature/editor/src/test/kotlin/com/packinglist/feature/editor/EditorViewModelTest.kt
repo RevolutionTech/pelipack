@@ -1,0 +1,305 @@
+package com.packinglist.feature.editor
+
+import androidx.lifecycle.SavedStateHandle
+import com.google.common.truth.Truth.assertThat
+import com.packinglist.core.testing.FakePackingListRepository
+import com.packinglist.core.testing.FakeTemplateRepository
+import com.packinglist.core.testing.MainDispatcherRule
+import com.packinglist.core.ui.SnackbarController
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class EditorViewModelTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val lists = FakePackingListRepository()
+    private val templates = FakeTemplateRepository()
+
+    private fun TestScope.editorFor(listId: Long, isTemplate: Boolean = false): EditorViewModel {
+        val viewModel = EditorViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("id" to listId, "isTemplate" to isTemplate)),
+            lists = lists,
+            templates = templates,
+            snackbar = SnackbarController(),
+            appScope = backgroundScope,
+        )
+        // uiState is shared WhileSubscribed: keep a subscriber, as the screen would.
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        return viewModel
+    }
+
+    private fun EditorViewModel.unchecked() = uiState.value.uncheckedItems.map { it.text }
+
+    private fun EditorViewModel.checked() = uiState.value.checkedItems.map { it.text }
+
+    private fun EditorViewModel.idOf(text: String) =
+        (uiState.value.uncheckedItems + uiState.value.checkedItems).first { it.text == text }.id
+
+    @Test
+    fun `scenario 2 unchecking returns an item after the item it followed`() = runTest {
+        val listId = lists.createList("Trip", listOf("A", "B", "C"))
+        val editor = editorFor(listId)
+
+        editor.onCheckedChange(editor.idOf("B"), true)
+        assertThat(editor.unchecked()).containsExactly("A", "C").inOrder()
+        assertThat(editor.checked()).containsExactly("B")
+
+        editor.onDragMove(editor.idOf("C"), editor.idOf("A"))
+        editor.onDragStop()
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("C", "A").inOrder()
+
+        editor.onCheckedChange(editor.idOf("B"), false)
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("C", "A", "B").inOrder()
+    }
+
+    @Test
+    fun `E40 uncheck all then undo restores checked states`() = runTest {
+        val listId = lists.createList("Trip", listOf("A", "B", "C"))
+        val editor = editorFor(listId)
+        editor.onCheckedChange(editor.idOf("A"), true)
+        editor.onCheckedChange(editor.idOf("C"), true)
+
+        editor.onUncheckAll()
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("A", "B", "C").inOrder()
+
+        editor.onUndo()
+        runCurrent()
+        assertThat(editor.checked()).containsExactly("A", "C").inOrder()
+        assertThat(editor.unchecked()).containsExactly("B")
+    }
+
+    @Test
+    fun `scenario 4 undo reverts several steps in reverse order and redo replays them`() = runTest {
+        val listId = lists.createList("Trip", listOf("A", "B"))
+        val editor = editorFor(listId)
+
+        editor.onCheckedChange(editor.idOf("A"), true)
+        editor.onAddItem()
+        runCurrent()
+        val newId = checkNotNull(editor.uiState.value.focusRequest).let { (it.target as FieldTarget.Item).id }
+        editor.onItemTextChange(newId, "Sunscreen")
+        editor.onItemFocusChange(newId, focused = false)
+        runCurrent()
+        editor.onMoveItem(editor.idOf("Sunscreen"), MoveDirection.TOP)
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("Sunscreen", "B").inOrder()
+
+        editor.onUndo()
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("B", "Sunscreen").inOrder()
+        editor.onUndo()
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("B")
+        editor.onUndo()
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("A", "B").inOrder()
+        assertThat(editor.uiState.value.canUndo).isFalse()
+
+        repeat(3) {
+            editor.onRedo()
+            runCurrent()
+        }
+        assertThat(editor.unchecked()).containsExactly("Sunscreen", "B").inOrder()
+        assertThat(editor.checked()).containsExactly("A")
+    }
+
+    @Test
+    fun `E11 Enter splits the item at the cursor and focuses the new item`() = runTest {
+        val listId = lists.createList("Trip", listOf("Socks", "Hat"))
+        val editor = editorFor(listId)
+        val socks = editor.idOf("Socks")
+
+        editor.onItemTextChange(socks, "Soc\nks")
+        runCurrent()
+
+        assertThat(editor.unchecked()).containsExactly("Soc", "ks", "Hat").inOrder()
+        val request = checkNotNull(editor.uiState.value.focusRequest)
+        assertThat(request.target).isEqualTo(FieldTarget.Item(editor.idOf("ks")))
+        assertThat(request.cursor).isEqualTo(0)
+    }
+
+    @Test
+    fun `E12 pasting several lines creates one item per non-blank line`() = runTest {
+        val listId = lists.createList("Trip", listOf("Hat"))
+        val editor = editorFor(listId)
+
+        editor.onItemTextChange(editor.idOf("Hat"), "Hat\nSocks\n\n  Shirt  \n")
+        runCurrent()
+
+        assertThat(editor.unchecked()).containsExactly("Hat", "Socks", "Shirt").inOrder()
+    }
+
+    @Test
+    fun `E52 a burst of typing is saved debounced and undone as one step`() = runTest {
+        val listId = lists.createList("Trip", listOf("S"))
+        val editor = editorFor(listId)
+        val id = editor.idOf("S")
+
+        editor.onItemTextChange(id, "So")
+        editor.onItemTextChange(id, "Soc")
+        editor.onItemTextChange(id, "Sock")
+        assertThat(lists.items(listId).single().text).isEqualTo("S")
+
+        advanceTimeBy(PERSIST_DELAY_MS)
+        runCurrent()
+        assertThat(lists.items(listId).single().text).isEqualTo("Sock")
+
+        editor.onUndo()
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("S")
+        assertThat(lists.items(listId).single().text).isEqualTo("S")
+    }
+
+    @Test
+    fun `E13 a new item left blank is discarded without an undo step`() = runTest {
+        val listId = lists.createList("Trip", listOf("Hat"))
+        val editor = editorFor(listId)
+
+        editor.onAddItem()
+        runCurrent()
+        val newId = (checkNotNull(editor.uiState.value.focusRequest).target as FieldTarget.Item).id
+        assertThat(editor.unchecked()).hasSize(2)
+
+        editor.onItemFocusChange(newId, focused = false)
+        runCurrent()
+
+        assertThat(editor.unchecked()).containsExactly("Hat")
+        assertThat(editor.uiState.value.canUndo).isFalse()
+    }
+
+    @Test
+    fun `E23 backspace in an empty item deletes it and focuses the previous item`() = runTest {
+        val listId = lists.createList("Trip", listOf("Hat", "Socks"))
+        val editor = editorFor(listId)
+        val socks = editor.idOf("Socks")
+        editor.onItemTextChange(socks, "")
+
+        editor.onBackspaceInEmptyItem(socks)
+        runCurrent()
+
+        assertThat(editor.unchecked()).containsExactly("Hat")
+        assertThat(editor.uiState.value.focusRequest?.target).isEqualTo(FieldTarget.Item(editor.idOf("Hat")))
+    }
+
+    @Test
+    fun `E50 undoing a delete restores text, checked state and position`() = runTest {
+        val listId = lists.createList("Trip", listOf("A", "B", "C"))
+        val editor = editorFor(listId)
+        editor.onCheckedChange(editor.idOf("B"), true)
+        val before = lists.items(listId)
+
+        editor.onDeleteItem(editor.idOf("B"))
+        runCurrent()
+        assertThat(editor.checked()).isEmpty()
+
+        editor.onUndo()
+        runCurrent()
+        assertThat(lists.items(listId)).isEqualTo(before)
+
+        editor.onRedo()
+        runCurrent()
+        assertThat(lists.items(listId).map { it.text }).containsExactly("A", "C").inOrder()
+    }
+
+    @Test
+    fun `E21 renaming the title is saved and undoable`() = runTest {
+        val listId = lists.createList("Trip", listOf("A"))
+        val editor = editorFor(listId)
+
+        editor.onTitleChange("Beach trip")
+        advanceTimeBy(PERSIST_DELAY_MS)
+        runCurrent()
+        assertThat(lists.current.getValue(listId).name).isEqualTo("Beach trip")
+
+        editor.onUndo()
+        runCurrent()
+        assertThat(editor.uiState.value.title).isEqualTo("Trip")
+        assertThat(lists.current.getValue(listId).name).isEqualTo("Trip")
+    }
+
+    @Test
+    fun `E22 pending text is written when the screen stops`() = runTest {
+        val listId = lists.createList("Trip", listOf("A"))
+        val editor = editorFor(listId)
+
+        editor.onItemTextChange(editor.idOf("A"), "Apples")
+        editor.onStop()
+        runCurrent()
+
+        assertThat(lists.items(listId).single().text).isEqualTo("Apples")
+    }
+
+    @Test
+    fun `E33 move actions reorder unchecked items`() = runTest {
+        val listId = lists.createList("Trip", listOf("A", "B", "C"))
+        val editor = editorFor(listId)
+
+        editor.onMoveItem(editor.idOf("A"), MoveDirection.DOWN)
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("B", "A", "C").inOrder()
+
+        editor.onMoveItem(editor.idOf("B"), MoveDirection.BOTTOM)
+        runCurrent()
+        assertThat(editor.unchecked()).containsExactly("A", "C", "B").inOrder()
+    }
+
+    @Test
+    fun `A2 archived lists are read-only`() = runTest {
+        val listId = lists.createList("Trip", listOf("A"))
+        lists.setArchived(setOf(listId), archived = true)
+        val editor = editorFor(listId)
+
+        editor.onCheckedChange(editor.idOf("A"), true)
+        editor.onItemTextChange(editor.idOf("A"), "Changed")
+        editor.onAddItem()
+        advanceTimeBy(PERSIST_DELAY_MS)
+        runCurrent()
+
+        assertThat(editor.uiState.value.isReadOnly).isTrue()
+        assertThat(lists.items(listId).map { it.text to it.isChecked }).containsExactly("A" to false)
+    }
+
+    @Test
+    fun `E14 a new empty list asks to focus the title`() = runTest {
+        val listId = lists.createList("", emptyList())
+        val viewModel = EditorViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("id" to listId, "isTemplate" to false, "focusTitle" to true)),
+            lists = lists,
+            templates = templates,
+            snackbar = SnackbarController(),
+            appScope = backgroundScope,
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+
+        assertThat(viewModel.uiState.value.focusRequest?.target).isEqualTo(FieldTarget.Title)
+    }
+
+    @Test
+    fun `T4 the template editor edits template items`() = runTest {
+        val templateId = templates.create("Beach", listOf("Towel"))
+        val editor = editorFor(templateId, isTemplate = true)
+
+        editor.onItemTextChange(editor.idOf("Towel"), "Towel\nSunscreen")
+        runCurrent()
+
+        assertThat(editor.uiState.value.isTemplate).isTrue()
+        assertThat(templates.current.single().items.map { it.text }).containsExactly("Towel", "Sunscreen").inOrder()
+    }
+
+    private companion object {
+        const val PERSIST_DELAY_MS = 1_000L
+    }
+}

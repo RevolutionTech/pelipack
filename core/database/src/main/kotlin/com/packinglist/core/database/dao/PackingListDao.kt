@@ -1,0 +1,68 @@
+package com.packinglist.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import com.packinglist.core.database.model.ListItemEntity
+import com.packinglist.core.database.model.ListWithItems
+import com.packinglist.core.database.model.PackingListEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface PackingListDao {
+    @Transaction
+    @Query("SELECT * FROM packing_list WHERE archived_at IS NULL ORDER BY updated_at DESC")
+    fun observeActive(): Flow<List<ListWithItems>>
+
+    @Transaction
+    @Query("SELECT * FROM packing_list WHERE archived_at IS NOT NULL ORDER BY archived_at DESC")
+    fun observeArchived(): Flow<List<ListWithItems>>
+
+    @Transaction
+    @Query("SELECT * FROM packing_list WHERE id = :id")
+    fun observeList(id: Long): Flow<ListWithItems?>
+
+    @Transaction
+    @Query("SELECT * FROM packing_list WHERE id = :id")
+    suspend fun getList(id: Long): ListWithItems?
+
+    @Insert
+    suspend fun insertList(list: PackingListEntity): Long
+
+    @Query("UPDATE packing_list SET name = :name, updated_at = :now WHERE id = :id")
+    suspend fun rename(id: Long, name: String, now: Long)
+
+    @Query("UPDATE packing_list SET archived_at = :archivedAt, updated_at = :now WHERE id IN (:ids)")
+    suspend fun setArchivedAt(ids: Set<Long>, archivedAt: Long?, now: Long)
+
+    @Query("UPDATE packing_list SET checked_expanded = :expanded WHERE id = :id")
+    suspend fun setCheckedExpanded(id: Long, expanded: Boolean)
+
+    @Query("UPDATE packing_list SET updated_at = :now WHERE id = :id")
+    suspend fun touch(id: Long, now: Long)
+
+    @Query("DELETE FROM packing_list WHERE id IN (:ids)")
+    suspend fun delete(ids: Set<Long>)
+
+    @Query("SELECT * FROM list_item WHERE list_id = :listId ORDER BY position")
+    suspend fun getItems(listId: Long): List<ListItemEntity>
+
+    @Insert
+    suspend fun insertItems(items: List<ListItemEntity>): List<Long>
+
+    @Query("UPDATE list_item SET text = :text WHERE id = :id")
+    suspend fun updateItemText(id: Long, text: String)
+
+    @Query("UPDATE list_item SET is_checked = :checked WHERE id = :id")
+    suspend fun setChecked(id: Long, checked: Boolean)
+
+    @Query("UPDATE list_item SET position = :position WHERE id = :id")
+    suspend fun setPosition(id: Long, position: Int)
+
+    @Query("DELETE FROM list_item WHERE id IN (:ids)")
+    suspend fun deleteItems(ids: Set<Long>)
+
+    @Query("SELECT list_id FROM list_item WHERE id = :itemId")
+    suspend fun listIdOf(itemId: Long): Long?
+}

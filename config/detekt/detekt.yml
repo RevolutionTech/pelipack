@@ -1,0 +1,42 @@
+# Only overrides of detekt's default configuration live here (buildUponDefaultConfig = true).
+
+naming:
+  MatchingDeclarationName:
+    # navigation/XxxNavigation.kt holds a route class plus its NavController/NavGraphBuilder extensions.
+    excludes: ['**/navigation/**']
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+
+complexity:
+  LongParameterList:
+    # Stateless composables take many state/callback parameters by design.
+    ignoreAnnotated: ['Composable']
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    thresholdInClasses: 25
+    thresholdInFiles: 25
+    # DAOs and repositories expose one function per query or write; splitting them would scatter one table's API.
+    thresholdInInterfaces: 25
+    ignorePrivate: true
+
+style:
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    excludes: ['**/test/**', '**/androidTest/**', '**/designsystem/**', '**/*Screen.kt', '**/*Preview*.kt', '**/core/testing/**']
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview', 'PreviewLightDark', 'PreviewFontScale']
+  ReturnCount:
+    max: 3
+
+Compose:
+  CompositionLocalAllowlist:
+    # The app-wide snackbar host, provided once in PackingListApp (tech spec §3.4).
+    allowedCompositionLocals: ['LocalSnackbarHostState']
+  ModifierMissing:
+    active: true
+  ViewModelForwarding:
+    active: true
