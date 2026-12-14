@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-14
+
+### Changed
+- **Pelipack is now a separate app** (`com.revolutiontech.pelipack`). Android installs it next to the old one instead of updating it. To bring your data across: in the old app, Settings → Export to file; in the new app, Settings → Import from file → Replace my data; then uninstall the old app.
+- Nothing else changes: same features, same look, same export format.
+
 ## [0.6.0] - 2026-12-14
 
 ### Added

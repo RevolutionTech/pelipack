@@ -38,7 +38,7 @@ Dependabot) opens weekly update PRs.
 ## 2. Repository layout and modules
 
 ```
-packing-list/
+pelipack/
 ├── AGENTS.md                     # Instructions for coding agents (and humans)
 ├── README.md
 ├── docs/
@@ -407,13 +407,13 @@ class UndoHistory(private val capacity: Int = 50) {
 
 ## 7. UI implementation notes
 
-- `core:designsystem` provides `PackingListTheme` and the reorder wrapper (`rememberReorderState`, `ReorderableRow`, `dragHandle`/`longPressDragHandle`). Feature modules MUST NOT import `sh.calvin.reorderable` directly. `ChecklistRow` (drag handle, checkbox, text field, delete button) lives in `feature:editor`, its only user.
+- `core:designsystem` provides `PelipackTheme` and the reorder wrapper (`rememberReorderState`, `ReorderableRow`, `dragHandle`/`longPressDragHandle`). Feature modules MUST NOT import `sh.calvin.reorderable` directly. `ChecklistRow` (drag handle, checkbox, text field, delete button) lives in `feature:editor`, its only user.
 - Use stable `key = item.id` in `LazyColumn` so animations and focus survive reorders. Use `Modifier.animateItem()`.
 - Mark UI state classes `@Immutable` (or use `kotlinx.collections.immutable`) to keep recomposition minimal. Verify with Compose compiler reports in CI (optional job).
 - Every screen-level composable has `@Preview`s (light, dark, large font) using fake data from `core:ui`. These previews are also Roborazzi screenshot tests.
-- **Colors (B-4, B-5).** `design/colors/generate.mjs` (Material Color Utilities, run with `npm run generate`) builds the light and dark schemes from the brand colors and writes `core:designsystem` `theme/ColorTokens.kt`. Do not edit that file by hand. Light theme pins primary to navy, background and surface to cream, and tertiaryContainer to coral with navy on it; tertiary (coral text and icons) is a darker coral tone. `PackingListTheme(darkTheme)` builds both `ColorScheme`s from the tokens. `ColorContrastTest` checks every text pair is at least 4.5:1 and every icon and outline pair at least 3:1.
+- **Colors (B-4, B-5).** `design/colors/generate.mjs` (Material Color Utilities, run with `npm run generate`) builds the light and dark schemes from the brand colors and writes `core:designsystem` `theme/ColorTokens.kt`. Do not edit that file by hand. Light theme pins primary to navy, background and surface to cream, and tertiaryContainer to coral with navy on it; tertiary (coral text and icons) is a darker coral tone. `PelipackTheme(darkTheme)` builds both `ColorScheme`s from the tokens. `ColorContrastTest` checks every text pair is at least 4.5:1 and every icon and outline pair at least 3:1.
 - **Logo and icons (B-1 – B-3).** `design/logo/trace.py` traces `design/logo/logo.jpg` into `logo.svg` and `mark.svg` and writes the vector drawables: the launcher foreground and monochrome layers, the splash icon, and `core:designsystem` `drawable/logo`. Edit the script, not the drawables. The in-app logo uses `@color/logo_ink` and `@color/logo_accent`, which have `values-night` variants, so it follows the system dark mode like the rest of the app. `PelipackLogo()` draws it with no content description.
-- **Splash (B-2).** The manifest theme is `Theme.PackingList.Starting` (parent `Theme.SplashScreen`); `MainActivity` calls `installSplashScreen()` before `super.onCreate`. `windowBackground` is the brand background in light and dark, so there is no white flash.
+- **Splash (B-2).** The manifest theme is `Theme.Pelipack.Starting` (parent `Theme.SplashScreen`); `MainActivity` calls `installSplashScreen()` before `super.onCreate`. `windowBackground` is the brand background in light and dark, so there is no white flash.
 - Use `enableEdgeToEdge()` in `MainActivity`; scaffolds handle insets with `Modifier.imePadding()` where the editor needs it.
 - No hard-coded strings or dimensions in composables: use `stringResource`, `pluralStringResource` and theme tokens.
 
@@ -421,9 +421,9 @@ class UndoHistory(private val capacity: Int = 50) {
 
 ## 8. Build, tooling and CI
 
-- **Convention plugins** (`build-logic/convention`): `packinglist.android.application`, `.android.library`, `.android.library.compose`, `.android.feature` (applies library + compose + hilt + common feature deps), `.android.room`, `.hilt`, `.jvm.library`. Module build files should be a few lines each.
-- **App ID:** `com.packinglist`, from before the app was named Pelipack. It MUST NOT change: Android treats a new app ID as a different app, so users would get a second, empty app and their lists would stay in the old one. Kotlin packages and module names keep the old name too; renaming them changes nothing users see.
-- **Build types:** `debug` (applicationIdSuffix `.debug`) and `release` (R8 full mode, shrinkResources; baseline profile once the module exists). Release signing reads the key from a gitignored `keystore.properties` at the repository root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) or from the environment variables `PACKINGLIST_KEYSTORE`, `PACKINGLIST_KEYSTORE_PASSWORD`, `PACKINGLIST_KEY_ALIAS` and `PACKINGLIST_KEY_PASSWORD`; **never** from committed files. Without them the release APK is unsigned. Every release MUST be signed with the same key: Android refuses an update signed with another key, and the only way out is to uninstall, which deletes the user's data.
+- **Convention plugins** (`build-logic/convention`): `pelipack.android.application`, `.android.library`, `.android.library.compose`, `.android.feature` (applies library + compose + hilt + common feature deps), `.android.room`, `.hilt`, `.jvm.library`. Module build files should be a few lines each.
+- **App ID and packages:** `com.revolutiontech.pelipack` (debug builds add `.debug`); Kotlin packages and `namespace`s are `com.revolutiontech.pelipack.<module path>`, such as `com.revolutiontech.pelipack.core.data.transfer`. Until 0.6.0 the app ID was `com.packinglist`; 0.7.0 is a new app, and users move their data with Export and Import (ADR-0009). The app ID MUST NOT change again: Android treats a new app ID as a different app, with none of the user's data. Names that mean the app are Pelipack (`PelipackApplication`, `PelipackApp`, `PelipackTheme`, `PelipackDatabase` in `pelipack.db`); domain names stay (`PackingList`, `PackingListRepository`, the `packing_list` table), because a packing list is what users make in Pelipack.
+- **Build types:** `debug` (applicationIdSuffix `.debug`) and `release` (R8 full mode, shrinkResources; baseline profile once the module exists). Release signing reads the key from a gitignored `keystore.properties` at the repository root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) or from the environment variables `PELIPACK_KEYSTORE`, `PELIPACK_KEYSTORE_PASSWORD`, `PELIPACK_KEY_ALIAS` and `PELIPACK_KEY_PASSWORD`; **never** from committed files. Without them the release APK is unsigned. Every release MUST be signed with the same key: Android refuses an update signed with another key, and the only way out is to uninstall, which deletes the user's data.
 - **Versioning:** `versionName` is semantic (`1.2.0`); `versionCode` increases with every release and never goes down. Keep `CHANGELOG.md` up to date.
 - **CI** (`.github/workflows/ci.yml`, on every PR and push to `main`):
   1. `./gradlew ktlintCheck detekt`
@@ -447,7 +447,7 @@ class UndoHistory(private val capacity: Int = 50) {
 | Migration | `core:database/src/test` (Robolectric, so `./gradlew test` and CI run it) | `MigrationTestHelper` for every schema version from 1 to current: build the old schema with real rows, migrate, validate, and read every row back through the DAOs. The exported schemas are test assets. |
 | UI (Compose) | `feature:*/src/test` (Robolectric) | Screen behavior from the acceptance scenarios: check/uncheck movement, Enter creates an item, Backspace deletes an empty one, uncheck all + undo, picker ordering. |
 | Screenshot | Roborazzi | Each screen in light, dark and 200% font. |
-| End-to-end | `app/src/sharedTest` (runs as Robolectric `test` and device `androidTest`) | The real app with Hilt and an on-disk Room database, fresh per test, driven through visible text and accessibility labels (`PackingListRobot`). Covers acceptance scenarios 1–4, 6–8 and 17–19 plus key L-, N-, E-, T-, A- and S- requirements. The system file picker can't be driven in tests, so its answer is stubbed with Espresso-Intents (test-only dependency) pointing at a file in the app's cache directory. Scenario 5 (process death) needs a device and is not automated yet. |
+| End-to-end | `app/src/sharedTest` (runs as Robolectric `test` and device `androidTest`) | The real app with Hilt and an on-disk Room database, fresh per test, driven through visible text and accessibility labels (`PelipackRobot`). Covers acceptance scenarios 1–4, 6–8 and 17–19 plus key L-, N-, E-, T-, A- and S- requirements. The system file picker can't be driven in tests, so its answer is stubbed with Espresso-Intents (test-only dependency) pointing at a file in the app's cache directory. Scenario 5 (process death) needs a device and is not automated yet. |
 
 Rules:
 - Use **fakes, not mocks**, for repositories. Fakes live in `core:testing`.
@@ -483,3 +483,4 @@ Record significant decisions in `docs/adr/` using the short Nygard format
 - ADR-0006: Item type as a column, with to-dos first in the one global order.
 - ADR-0007: Brand colors instead of dynamic color.
 - ADR-0008: A versioned export file format, separate from the database schema.
+- ADR-0009: Move to the `com.revolutiontech.pelipack` app ID (supersedes the earlier rule that the app ID never changes).

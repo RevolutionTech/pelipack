@@ -11,7 +11,7 @@ palette on older phones, so on most phones it looked nothing like its logo.
 Use one brand color scheme on every Android version, in light and dark theme. The schemes are
 generated from the brand colors with Material Color Utilities (`design/colors`), with a few roles
 pinned to the exact brand colors: navy primary, cream surfaces and a coral accent container. The
-generated tokens are committed as Kotlin; dynamic color is removed from `PackingListTheme`.
+generated tokens are committed as Kotlin; dynamic color is removed from `PelipackTheme` (then `PackingListTheme`).
 
 ## Consequences
 

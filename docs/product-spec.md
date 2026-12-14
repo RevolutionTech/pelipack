@@ -294,7 +294,7 @@ dashed arc, on cream. Brand colors: navy `#142840`, coral `#FC6B5A`, cream `#F8F
 
 | ID | Requirement |
 |---|---|
-| B-0 | The app is called **Pelipack**: the launcher label, the recent-apps entry and the system's app info show that name. The app ID stays `com.packinglist`, so upgrading from an earlier version keeps every list and template (D-16). |
+| B-0 | The app is called **Pelipack**: the launcher label, the recent-apps entry and the system's app info show that name. Its app ID is `com.revolutiontech.pelipack`. Versions up to 0.6.0 used `com.packinglist`, which Android treats as a different app: users move their lists and templates by exporting in the old app and importing in the new one (§4.8), then uninstall the old app (D-16). |
 | B-1 | The launcher icon is the pelican-and-suitcase mark on cream as an adaptive icon, with a themed (monochrome) layer for Android 13+. It stays recognizable in every launcher shape. |
 | B-2 | Launching the app shows a splash screen with the mark on cream (light) or deep navy (dark), on every supported Android version. No white flash before the first screen. |
 | B-3 | The empty Lists screen (L-9) shows the full logo above "No packing lists yet"; in dark theme its navy is drawn in cream. TalkBack ignores the picture (it is decoration). |
@@ -362,7 +362,7 @@ dashed arc, on cream. Brand colors: navy `#142840`, coral `#FC6B5A`, cream `#F8F
 | D-13 | How do list cards count to-dos? | Together with packing items: one progress count and bar, with open to-dos previewed first. (Until 0.4.0, cards counted packing items only and showed "*k* to-dos left".) (TD-11) |
 | D-14 | Is a to-do a duplicate of a packing item with the same text? | No: duplicates are merged per type (TD-9). |
 | D-15 | Seeded templates? | International gets two to-dos, "Check passport expiry" and "Tell your bank you're travelling". Existing installs are not changed (T-9). |
-| D-16 | Does the name Pelipack change the app ID? | No. The name users see changes; the app ID `com.packinglist`, code packages and module names do not, so upgrades keep their data (B-0). |
+| D-16 | Does the name Pelipack change the app ID? | Yes, from 0.7.0: `com.revolutiontech.pelipack`, with packages to match. Until 0.6.0 the answer was no, because users would have lost their lists; export and import (§4.8) now move them across (B-0, ADR-0009). |
 | D-17 | Dynamic (wallpaper) color? | No: brand colors on every phone, so the app matches its logo. A setting can be added later if wanted (B-4). |
 | D-18 | Which brand color leads? | Navy is primary and coral is the accent; coral text uses a darker coral tone, and quantities are coral text rather than coral chips so they don't compete with item text (B-4, B-5). |
 | D-19 | Launcher icon? | A simplified mark (pelican and suitcase, no dashes or plane), which reads at launcher size; the full logo appears where there is room (B-1, B-3). |

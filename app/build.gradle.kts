@@ -11,8 +11,8 @@ android {
 
     defaultConfig {
         applicationId = "com.revolutiontech.pelipack"
-        versionCode = 8
-        versionName = "0.6.0"
+        versionCode = 9
+        versionName = "0.7.0"
         testInstrumentationRunner = "com.revolutiontech.pelipack.HiltTestRunner"
     }
 
