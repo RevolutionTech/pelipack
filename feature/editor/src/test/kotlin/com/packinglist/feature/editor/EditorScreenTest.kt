@@ -235,7 +235,7 @@ class EditorScreenTest {
 
     private val todoState = state.copy(
         todoItems = listOf(
-            EditorItem(10, "Check passport expiry", false, type = ItemType.TODO),
+            EditorItem(10, "Charge devices", false, type = ItemType.TODO),
             EditorItem(11, "Water the plants", false, type = ItemType.TODO),
         ),
         uncheckedItems = state.uncheckedItems.take(1) + EditorItem(2, "Sunscreen", false, QuantityRule.Fixed(2)),
