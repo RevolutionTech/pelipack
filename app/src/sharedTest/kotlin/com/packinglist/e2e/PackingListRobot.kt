@@ -1,5 +1,9 @@
 package com.packinglist.e2e
 
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -27,6 +31,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextRange
+import androidx.test.espresso.intent.Intents.intending
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -84,6 +91,44 @@ class PackingListRobot(private val rule: ComposeTestRule) {
         rule.onNode(hasText(name) and hasClickAction()).performTouchInput { longClick() }
         rule.waitForIdle()
     }
+
+    // endregion
+
+    // region Settings (product spec §4.8)
+
+    /**
+     * Exports to [file]. The system "save" picker can't be driven in a test, so its answer is stubbed
+     * with Espresso-Intents; the test class needs an `IntentsRule`.
+     */
+    fun exportTo(file: File) {
+        respondToPicker(Intent.ACTION_CREATE_DOCUMENT, file)
+        openTab("Settings")
+        rule.onNode(hasText("Export to file") and hasClickAction()).performClick()
+        waitForText("Exported", substring = true)
+    }
+
+    /** Picks [file] for import (stubbed like [exportTo]) and waits for the Add or Replace dialog. */
+    fun importFrom(file: File) {
+        pickForImport(file)
+        waitForText("Import this file?")
+    }
+
+    /** Taps Import from file and answers the picker with [file], without waiting for what follows. */
+    fun pickForImport(file: File) {
+        respondToPicker(Intent.ACTION_OPEN_DOCUMENT, file)
+        openTab("Settings")
+        rule.onNode(hasText("Import from file") and hasClickAction()).performClick()
+        rule.waitForIdle()
+    }
+
+    private fun respondToPicker(action: String, file: File) {
+        intending(hasAction(action)).respondWith(
+            Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(file))),
+        )
+    }
+
+    /** The number of list cards called [name] on the screen. */
+    fun cardCount(name: String): Int = rule.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().size
 
     // endregion
 

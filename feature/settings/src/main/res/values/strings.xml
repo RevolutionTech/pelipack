@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Product spec §4.8 -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_export">Export to file</string>
+    <string name="settings_export_description">Save all lists and templates to a file you choose</string>
+    <string name="settings_import">Import from file</string>
+    <string name="settings_import_description">Add lists and templates from a Pelipack file</string>
+    <string name="settings_working">Working…</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_app_name" translatable="false">Pelipack</string>
+    <string name="settings_version">Version %1$s</string>
+
+    <plurals name="settings_list_count">
+        <item quantity="one">%d list</item>
+        <item quantity="other">%d lists</item>
+    </plurals>
+    <plurals name="settings_archived_count">
+        <item quantity="one">%d archived list</item>
+        <item quantity="other">%d archived lists</item>
+    </plurals>
+    <plurals name="settings_template_count">
+        <item quantity="one">%d template</item>
+        <item quantity="other">%d templates</item>
+    </plurals>
+
+    <!-- Snackbars; %1$s is a list count, %2$s a template count. -->
+    <string name="settings_exported">Exported %1$s and %2$s</string>
+    <string name="settings_imported">Imported %1$s and %2$s</string>
+    <string name="settings_undo">Undo</string>
+
+    <string name="settings_import_title">Import this file?</string>
+    <string name="settings_import_contents">It has %1$s and %2$s.</string>
+    <string name="settings_import_contents_archived">It has %1$s, %2$s and %3$s.</string>
+    <string name="settings_import_explanation">Add keeps your lists and templates. Replace deletes them first.</string>
+    <string name="settings_import_add">Add to my data</string>
+    <string name="settings_import_replace">Replace my data</string>
+    <string name="settings_cancel">Cancel</string>
+
+    <string name="settings_replace_title">Replace all lists and templates?</string>
+    <string name="settings_replace_text">Your lists and templates will be deleted and replaced with the file\'s %1$s and %2$s. This can\'t be undone.</string>
+    <string name="settings_replace_confirm">Replace</string>
+
+    <string name="settings_error_import_title">Can\'t import this file</string>
+    <string name="settings_error_export_title">Couldn\'t export</string>
+    <string name="settings_error_not_pelipack">This file isn\'t a Pelipack export.</string>
+    <string name="settings_error_damaged">This file is damaged or incomplete. Nothing was changed.</string>
+    <string name="settings_error_newer_version">This file was made by a newer version of Pelipack. Update the app and try again.</string>
+    <string name="settings_error_read_failed">The file couldn\'t be opened. Nothing was changed.</string>
+    <string name="settings_error_write_failed">The file couldn\'t be saved. Try another place.</string>
+    <string name="settings_error_import_failed">Something went wrong while importing. Nothing was changed.</string>
+    <string name="settings_ok">OK</string>
+</resources>

@@ -48,6 +48,9 @@ android {
         }
     }
 
+    // BuildConfig.VERSION_NAME is shown in Settings (product spec S-1), through core:data's AppInfo.
+    buildFeatures.buildConfig = true
+
     // End-to-end tests live in src/sharedTest: they run on the JVM with Robolectric (`test`)
     // and on a device or emulator (`connectedAndroidTest`), unchanged.
     // Real text measurement and layout in Robolectric (the legacy mode measures text as zero width).
@@ -66,6 +69,7 @@ dependencies {
     implementation(project(":feature:archive"))
     implementation(project(":feature:editor"))
     implementation(project(":feature:lists"))
+    implementation(project(":feature:settings"))
     implementation(project(":feature:templates"))
 
     implementation(libs.androidx.activity.compose)
@@ -81,12 +85,14 @@ dependencies {
     testImplementation(project(":core:database"))
     testImplementation(libs.hilt.android.testing)
     testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.test.espresso.intents)
     kspTest(libs.hilt.compiler)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(project(":core:database"))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.espresso.intents)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.hilt.android.testing)
     androidTestImplementation(libs.truth)

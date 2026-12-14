@@ -1,5 +1,6 @@
 package com.packinglist.core.ui
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -13,6 +14,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
@@ -33,6 +36,11 @@ class SnackbarController @Inject constructor() {
     private val events = Channel<Event>(Channel.BUFFERED)
 
     internal val eventFlow: Flow<Event> = events.receiveAsFlow()
+
+    /** For tests, where no app root collects the snackbars: what was asked to be shown. */
+    @VisibleForTesting
+    val shownRequests: Flow<SnackbarRequest>
+        get() = eventFlow.filterIsInstance<Event.Show>().map { it.request }
 
     fun show(request: SnackbarRequest) {
         events.trySend(Event.Show(request))

@@ -32,6 +32,7 @@ import com.packinglist.feature.editor.navigation.navigateToListEditor
 import com.packinglist.feature.editor.navigation.navigateToTemplateEditor
 import com.packinglist.feature.lists.navigation.ListsDestination
 import com.packinglist.feature.lists.navigation.listsScreen
+import com.packinglist.feature.settings.navigation.settingsScreen
 import com.packinglist.feature.templates.navigation.templatesScreen
 
 /**
@@ -88,6 +89,7 @@ fun PackingListApp(
                     onOpenTemplate = { id, isNew -> navController.navigateToTemplateEditor(id, focusTitle = isNew) },
                 )
                 archiveScreen(onOpenList = { id -> navController.navigateToListEditor(id) })
+                settingsScreen()
                 editorScreen(
                     onBack = { navController.popBackStack() },
                     onOpenList = { id ->
