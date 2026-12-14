@@ -1,0 +1,11 @@
+{
+  "name": "pelipack-colors",
+  "private": true,
+  "type": "module",
+  "description": "Generates the Pelipack Material 3 color schemes (see README.md).",
+  "scripts": {
+    "generate": "esbuild generate.mjs --bundle --platform=node --format=esm --log-level=warning --outfile=.build/generate.mjs && node .build/generate.mjs"
+  },
+  "dependencies": { "@material/material-color-utilities": "0.4.0" },
+  "devDependencies": { "esbuild": "0.25.12" }
+}

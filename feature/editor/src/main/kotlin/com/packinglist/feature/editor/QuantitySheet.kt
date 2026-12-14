@@ -74,7 +74,7 @@ internal fun QuantityChip(
         Text(
             text = quantityRuleLabel(quantity),
             style = MaterialTheme.typography.labelLarge,
-            color = if (isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            color = if (isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.tertiary,
             textDecoration = if (isChecked) TextDecoration.LineThrough else null,
         )
     }

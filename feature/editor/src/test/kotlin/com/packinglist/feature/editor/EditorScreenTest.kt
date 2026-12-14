@@ -41,9 +41,9 @@ class EditorScreenTest {
         canUndo = true,
     )
 
-    private fun show(uiState: EditorUiState, actions: EditorActions = EditorActions()) {
+    private fun show(uiState: EditorUiState, actions: EditorActions = EditorActions(), darkTheme: Boolean = false) {
         composeRule.setContent {
-            PackingListTheme(dynamicColor = false) {
+            PackingListTheme(darkTheme = darkTheme) {
                 EditorScreen(uiState = uiState, actions = actions)
             }
         }
@@ -207,7 +207,7 @@ class EditorScreenTest {
     @Test
     fun `Q4 the template quantity sheet`() {
         composeRule.setContent {
-            PackingListTheme(dynamicColor = false) {
+            PackingListTheme {
                 androidx.compose.material3.Surface {
                     QuantitySheetContent(
                         itemText = "Socks",
@@ -292,5 +292,13 @@ class EditorScreenTest {
         composeRule.onNodeWithText("Make packing item").performClick()
 
         assertThat(change).isEqualTo(10L to ItemType.PACK)
+    }
+
+    @Test
+    fun `B4 the editor in dark theme`() {
+        show(todoState, darkTheme = true)
+
+        composeRule.onNodeWithText("To do").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/editor_todos_dark.png")
     }
 }

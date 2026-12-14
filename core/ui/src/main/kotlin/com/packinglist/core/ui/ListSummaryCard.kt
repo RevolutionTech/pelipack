@@ -78,7 +78,8 @@ fun ListSummaryCard(
                     Icon(
                         imageVector = Icons.Filled.CheckCircle,
                         contentDescription = stringResource(R.string.core_ui_packed),
-                        tint = MaterialTheme.colorScheme.primary,
+                        // Coral accent (product spec B-4): the warm highlight from the logo.
+                        tint = MaterialTheme.colorScheme.tertiary,
                     )
                 }
             }
