@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.packinglist.core.model.ListSummary
 
 /**
- * A list card for the Lists and Archive screens: name, "n of m packed" with a progress bar, a
+ * A list card for the Lists and Archive screens: name, "n of m done" with a progress bar, a
  * "Packed" mark when complete, the trip dates if any (Q-9), and a preview
  * of up to three unchecked items with their quantities (product spec L-2 – L-4). To-dos count like
  * packing items and are previewed first (TD-11).
@@ -94,7 +94,7 @@ fun ListSummaryCard(
                 Text(
                     text =
                         pluralStringResource(
-                            R.plurals.core_ui_packed_progress,
+                            R.plurals.core_ui_done_progress,
                             summary.totalCount,
                             summary.checkedCount,
                             summary.totalCount,

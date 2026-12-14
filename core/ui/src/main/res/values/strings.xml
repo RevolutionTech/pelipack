@@ -19,9 +19,9 @@
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
     </plurals>
-    <plurals name="core_ui_packed_progress">
-        <item quantity="one">%1$d of %2$d packed</item>
-        <item quantity="other">%1$d of %2$d packed</item>
+    <plurals name="core_ui_done_progress">
+        <item quantity="one">%1$d of %2$d done</item>
+        <item quantity="other">%1$d of %2$d done</item>
     </plurals>
     <plurals name="core_ui_selected_count">
         <item quantity="one">%d selected</item>

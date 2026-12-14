@@ -146,7 +146,7 @@ class ChecklistEndToEndTest : EndToEndTest() {
         robot.toggle("Shirt")
         robot.back()
 
-        robot.waitForText("2 of 2 packed")
+        robot.waitForText("2 of 2 done")
         robot.waitFor(hasText("Trip") and hasClickAction())
         robot.waitFor(hasContentDescription("Packed"))
     }

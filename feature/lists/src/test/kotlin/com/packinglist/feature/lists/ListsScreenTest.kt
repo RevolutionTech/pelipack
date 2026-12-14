@@ -90,7 +90,7 @@ class ListsScreenTest {
     fun `B4 TD11 cards show progress over to-dos and items, to-dos first, and the Packed mark`() {
         show(lists)
 
-        composeRule.onNodeWithText("3 of 10 packed").assertIsDisplayed()
+        composeRule.onNodeWithText("3 of 10 done").assertIsDisplayed()
         composeRule.onNodeWithText("Charge devices").assertIsDisplayed()
         composeRule.onNodeWithText("to-dos left", substring = true).assertDoesNotExist()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/lists_cards.png")

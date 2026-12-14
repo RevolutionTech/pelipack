@@ -18,9 +18,9 @@ class UiTextTest {
 
     @Test
     fun `L2 Plural resolves quantity and format arguments`() {
-        val text = UiText.Plural(R.plurals.core_ui_packed_progress, count = 3, args = listOf(3, 12))
+        val text = UiText.Plural(R.plurals.core_ui_done_progress, count = 3, args = listOf(3, 12))
 
-        assertThat(text.resolve(resources)).isEqualTo("3 of 12 packed")
+        assertThat(text.resolve(resources)).isEqualTo("3 of 12 done")
     }
 
     @Test

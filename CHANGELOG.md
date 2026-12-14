@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-14
+
+### Changed
+- List cards say "3 of 10 done" instead of "3 of 10 packed", since they count to-dos too.
+
 ## [0.5.0] - 2026-12-14
 
 ### Changed

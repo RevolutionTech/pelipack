@@ -75,7 +75,7 @@ class TodosEndToEndTest : EndToEndTest() {
         }
 
         robot.back()
-        robot.waitForText("2 of 8 packed")
+        robot.waitForText("2 of 8 done")
         // The card previews open items in list order: the open to-do before the packing items.
         robot.waitForText("Tell your bank you're travelling")
     }
@@ -112,6 +112,6 @@ class TodosEndToEndTest : EndToEndTest() {
         robot.eventually("Expected packing items $packing") { robot.allUnchecked() == packing }
         robot.back()
         robot.waitFor(hasText("International + Errands") and hasClickAction())
-        robot.waitForText("0 of 10 packed")
+        robot.waitForText("0 of 10 done")
     }
 }
