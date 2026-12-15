@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/logo/logo-dark.svg">
+    <img src="design/logo/logo-light.svg" alt="Pelipack logo: a pelican beside a suitcase, with a paper plane flying overhead" width="200">
+  </picture>
+</p>
+
 # Pelipack
 
 An offline Android app for writing packing lists and checking items off as you

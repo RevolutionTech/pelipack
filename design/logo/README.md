@@ -4,6 +4,7 @@
 |---|---|
 | `logo.jpg` | The original logo (1024 × 1024 raster). The source of everything else here. |
 | `logo.svg` | Full logo traced to vectors: pelican, suitcase, paper plane and its dashed path. |
+| `logo-light.svg`, `logo-dark.svg` | The full logo without a background, for the repository README: navy ink for light pages, cream ink for dark ones. |
 | `mark.svg` | The launcher mark: pelican and suitcase only. The plane and dashes turn to noise at icon size. |
 | `trace.py` | Traces `logo.jpg` and writes the SVGs above and the Android drawables below. |
 

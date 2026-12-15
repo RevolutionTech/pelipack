@@ -158,6 +158,9 @@ def main():
     w, h = x1 - x0 + 2 * pad, y1 - y0 + 2 * pad
     crop = lambda x, y: (x - x0 + pad, y - y0 + pad)  # noqa: E731
     write(HERE / "logo.svg", svg([(navy, NAVY), (coral, CORAL)], w, h, crop, CREAM))
+    # Without a background, for the README: navy ink on light pages, cream ink on dark ones (as in the app).
+    write(HERE / "logo-light.svg", svg([(navy, NAVY), (coral, CORAL)], w, h, crop))
+    write(HERE / "logo-dark.svg", svg([(navy, CREAM), (coral, CORAL)], w, h, crop))
 
     # Mark: square, content within the circle a launcher may clip to.
     mark = [(mark_navy, NAVY), (mark_coral, CORAL)]
