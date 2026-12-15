@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - Signed APKs are published on the project's GitHub Releases page, from 0.7.0 on.
 
+### Changed
+- Release APKs are now signed with the project's permanent release key. A test install of an earlier build must be reinstalled: Settings → Export to file, uninstall, install the new APK, then Settings → Import from file → Replace my data.
+
 ## [0.7.1] - 2026-12-15
 
 ### Fixed

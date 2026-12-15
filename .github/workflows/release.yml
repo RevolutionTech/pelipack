@@ -27,10 +27,10 @@ permissions:
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
-  # The only app ID and signing certificate a release may have (ADR-0009). An APK with another
+  # The only app ID and signing certificate a release may have (ADR-0009, ADR-0010). An APK with another
   # app ID installs as a separate app; one signed with another key cannot update the installed app.
   APP_ID: com.revolutiontech.pelipack
-  CERT_SHA256: f5c5dee1943f985355b8ed5f4983a88997e1b7a6e29ccbd20ed82339ffdba5d6
+  CERT_SHA256: 68832b227d420b6f91256e6feeaa1e198d2fd20686de26d110231adcf080cafa
 
 jobs:
   release:

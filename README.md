@@ -52,6 +52,13 @@ Or set the environment variables `PELIPACK_KEYSTORE`, `PELIPACK_KEYSTORE_PASSWOR
 `versionCode`: an APK signed with another key cannot update the installed app, and uninstalling it
 deletes the user's lists.
 
+The release key's certificate SHA-256 is
+`68832b227d420b6f91256e6feeaa1e198d2fd20686de26d110231adcf080cafa` (ADR-0010). Check an APK with:
+
+```
+apksigner verify --print-certs pelipack-X.Y.Z.apk
+```
+
 ### Publishing a release
 
 Pushing a version tag builds the signed APK on GitHub and attaches it to that tag's
