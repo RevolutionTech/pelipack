@@ -71,7 +71,7 @@ class TodosEndToEndTest : EndToEndTest() {
         robot.toggle("Check passport expiry")
         robot.toggle("Passport")
         robot.eventually("both are checked, to-do first") {
-            robot.checklist().checked == listOf("Check passport expiry", "Passport")
+            robot.allChecked() == listOf("Check passport expiry", "Passport")
         }
 
         robot.back()

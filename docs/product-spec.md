@@ -187,6 +187,7 @@ becomes a full-screen dialog on compact heights.
 | N-8 | All items in a new list MUST start unchecked. |
 | N-9 | If the user has no templates, the sheet MUST show only the name field, a hint linking to the Templates screen, and **Create** (which makes a blank list). |
 | N-10 | Creating the list MUST be atomic: either the list and all its items are saved, or nothing is. |
+| N-11 | **Create** MUST stay on screen on short phones: when space runs out, the template list scrolls instead. |
 
 ### 4.5 Archive
 

@@ -323,7 +323,12 @@ class PelipackRobot(private val rule: ComposeTestRule) {
      * Every unchecked packing item in order, for lists taller than the screen: scrolls the editor
      * from top to bottom collecting items, then back to the top. Item texts must be unique.
      */
-    fun allUnchecked(): List<String> {
+    fun allUnchecked(): List<String> = collectWhileScrolling { it.unchecked }
+
+    /** Every checked item in order, scrolling like [allUnchecked]: checked items sit at the bottom. */
+    fun allChecked(): List<String> = collectWhileScrolling { it.checked }
+
+    private fun collectWhileScrolling(part: (Checklist) -> List<String>): List<String> {
         val list = rule.onNode(hasScrollToIndexAction())
         list.performScrollToIndex(0)
         rule.waitForIdle()
@@ -331,7 +336,7 @@ class PelipackRobot(private val rule: ComposeTestRule) {
         var unchangedSwipes = 0
         while (unchangedSwipes < 2) {
             val before = seen.size
-            seen += checklist().unchecked
+            seen += part(checklist())
             if (seen.size == before) unchangedSwipes++ else unchangedSwipes = 0
             list.performTouchInput { swipeUp() }
             rule.waitForIdle()
@@ -444,8 +449,9 @@ class PelipackRobot(private val rule: ComposeTestRule) {
     )
 
     companion object {
-        // Generous for CI emulators; waits end as soon as their condition holds.
-        const val TIMEOUT_MS = 10_000L
+        // Generous for slow CI emulators (software rendering); waits end as soon as their
+        // condition holds, so only a failing test waits this long.
+        const val TIMEOUT_MS = 30_000L
 
         private val QUANTITY_SUFFIX = Regex(", quantity (\\d+)$")
 

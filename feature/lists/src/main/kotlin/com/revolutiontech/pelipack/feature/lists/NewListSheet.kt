@@ -173,7 +173,8 @@ internal fun NewListContent(
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.semantics { heading() },
             )
-            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+            // The template list gives up height first, so the Create button stays on short screens (N-11).
+            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 360.dp)) {
                 items(uiState.templates, key = { it.id }) { option ->
                     TemplateOptionRow(option = option, onToggle = { onToggleTemplate(option.id) })
                 }

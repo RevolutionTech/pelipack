@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- On short phones, the New list sheet's **Create** button could be pushed off the screen when there were many templates. The template list now scrolls instead.
+- Device tests in CI run on a phone-sized emulator, the same size as the Robolectric runs, and wait longer on slow emulators.
+
 ## [0.7.0] - 2026-12-14
 
 ### Changed
