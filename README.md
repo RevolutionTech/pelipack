@@ -47,6 +47,27 @@ keyAlias=...
 keyPassword=...
 ```
 
-CI can set `PELIPACK_KEYSTORE`, `PELIPACK_KEYSTORE_PASSWORD`, `PELIPACK_KEY_ALIAS` and
-`PELIPACK_KEY_PASSWORD` instead. Always sign with the same key and raise `versionCode`: an APK signed
-with another key cannot update the installed app, and uninstalling it deletes the user's lists.
+Or set the environment variables `PELIPACK_KEYSTORE`, `PELIPACK_KEYSTORE_PASSWORD`,
+`PELIPACK_KEY_ALIAS` and `PELIPACK_KEY_PASSWORD` instead. Always sign with the same key and raise
+`versionCode`: an APK signed with another key cannot update the installed app, and uninstalling it
+deletes the user's lists.
+
+### Publishing a release
+
+Pushing a version tag builds the signed APK on GitHub and attaches it to that tag's
+[GitHub Release](https://github.com/RevolutionTech/pelipack/releases):
+
+```
+git tag -a v1.2.3 -m "Pelipack 1.2.3"   # must match versionName
+git push origin v1.2.3
+```
+
+For a tag made before the workflow existed, use **Actions → Release → Run workflow** and enter the
+tag. The workflow needs these repository secrets (**Settings → Secrets and variables → Actions**):
+
+| Secret | Value |
+|---|---|
+| `PELIPACK_KEYSTORE_BASE64` | The keystore file, base64-encoded: `base64 -w0 pelipack.keystore` (on macOS: `base64 -i pelipack.keystore`) |
+| `PELIPACK_KEYSTORE_PASSWORD` | The keystore password |
+| `PELIPACK_KEY_ALIAS` | The key alias |
+| `PELIPACK_KEY_PASSWORD` | The key password |

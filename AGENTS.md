@@ -119,6 +119,7 @@ build-logic/         Convention plugins: put shared build config here, not in mo
 - The PR description lists the requirement IDs it covers, how it was tested, and screenshots for UI changes.
 - Do not commit secrets, keystores, `local.properties` or build outputs.
 - For user-visible changes, update `CHANGELOG.md` under "Unreleased".
+- To release: raise `versionCode` and `versionName`, move "Unreleased" under the new version, commit, then tag `vX.Y.Z` and push the tag. The Release workflow builds the signed APK and publishes it.
 
 ## Do not
 

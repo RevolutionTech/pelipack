@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Signed APKs are published on the project's GitHub Releases page, from 0.7.0 on.
+
 ## [0.7.1] - 2026-12-15
 
 ### Fixed

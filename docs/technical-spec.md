@@ -62,7 +62,7 @@ pelipack/
 │   ├── archive/                  # Archive screen
 │   └── settings/                 # Settings screen: export and import (§6.6), app version
 ├── baselineprofile/              # planned
-└── .github/workflows/ci.yml
+└── .github/workflows/          # ci.yml (checks and device tests), release.yml (signed APKs)
 ```
 
 ### 2.1 Dependency rules
@@ -431,8 +431,9 @@ class UndoHistory(private val capacity: Int = 50) {
   3. `./gradlew test` (unit + Robolectric)
   4. `./gradlew verifyRoborazziDebug` (screenshot tests)
   5. `./gradlew assembleRelease` (builds with R8 to catch keep-rule problems)
-  6. In a parallel `device-tests` job: the end-to-end tests on emulators at API 26 (minSdk) and API 35 (`./gradlew :app:connectedDebugAndroidTest`).
+  6. In a parallel `device-tests` job: the end-to-end tests on phone-sized (`pixel_6`) emulators at API 26 (minSdk) and API 35 (`./gradlew :app:connectedDebugAndroidTest`). The screen size matches the Robolectric runs (411x891 dp), so the two runs see the same layout.
   7. Planned: baseline profile generation (nightly).
+- **Releases** (`.github/workflows/release.yml`): pushing a tag `vX.Y.Z` (or running the workflow for an existing tag) builds the signed release APK from that tag, then attaches it as `pelipack-X.Y.Z.apk` to the tag's GitHub Release. If the release doesn't exist yet, the workflow creates it, with that version's `CHANGELOG.md` section as its notes. The key comes from repository secrets (README, "Release builds"). The workflow refuses an APK whose tag and `versionName` differ, whose app ID isn't `com.revolutiontech.pelipack`, or that isn't signed with the release certificate. Releases with APKs start at 0.7.0: older versions are tags only, because their app ID can't update to Pelipack (ADR-0009).
 - Gradle configuration cache and build cache are enabled.
 
 ---
