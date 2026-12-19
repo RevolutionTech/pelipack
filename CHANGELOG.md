@@ -6,11 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18
+
 ### Added
-- Signed APKs are published on the project's GitHub Releases page, from 0.7.0 on.
+- Pelipack is coming to Google Play, with a test release first.
 
 ### Changed
-- Release APKs are now signed with the project's permanent release key. A test install of an earlier build must be reinstalled: Settings → Export to file, uninstall, install the new APK, then Settings → Import from file → Replace my data.
+- Google Play now signs the app. GitHub Releases list changes but no longer carry APKs.
+- A test install of 0.7.x must be reinstalled from Google Play: Settings → Export to file, uninstall, install from Google Play, then Settings → Import from file → Replace my data.
 
 ## [0.7.1] - 2026-12-15
 

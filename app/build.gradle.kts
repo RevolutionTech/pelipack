@@ -11,14 +11,14 @@ android {
 
     defaultConfig {
         applicationId = "com.revolutiontech.pelipack"
-        versionCode = 10
-        versionName = "0.7.1"
+        versionCode = 11
+        versionName = "0.8.0"
         testInstrumentationRunner = "com.revolutiontech.pelipack.HiltTestRunner"
     }
 
-    // Release signing comes from keystore.properties (gitignored) or environment variables, never from
-    // committed files. Every update must be signed with the same key as the installed app, or Android
-    // refuses it and the user must uninstall, losing their lists. Without a key, release stays unsigned.
+    // The release config holds the upload key. Google Play re-signs the app with its own app signing key,
+    // so this key only proves that an upload comes from us (ADR-0011). It comes from keystore.properties
+    // (gitignored) or environment variables, never from committed files. Without a key, release stays unsigned.
     val keystoreProperties = Properties().apply {
         rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
     }
