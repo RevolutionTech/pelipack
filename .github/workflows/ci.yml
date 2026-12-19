@@ -32,8 +32,14 @@ jobs:
       - name: Unit, Robolectric, end-to-end and screenshot tests
         run: ./gradlew test verifyRoborazziDebug
 
-      - name: Release build (R8) and device test APK
-        run: ./gradlew assembleRelease assembleDebugAndroidTest
+      - name: Release build (R8), release bundle and device test APK
+        run: ./gradlew assembleRelease bundleRelease assembleDebugAndroidTest
+
+      - uses: ./.github/actions/setup-bundletool
+
+      # Without keys the bundle is unsigned: this checks its structure, not its signature.
+      - name: Validate the release bundle
+        run: bundletool validate --bundle=app/build/outputs/bundle/release/app-release.aab
 
       - name: Upload reports
         if: failure()

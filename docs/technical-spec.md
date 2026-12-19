@@ -1,6 +1,6 @@
 # Pelipack — Technical Specification
 
-Status: Draft v1 · Last updated: 2026-12-14
+Status: Draft v1 · Last updated: 2026-12-18
 
 This document covers how the app in [product-spec.md](product-spec.md) is
 built. Requirement IDs (E-3, N-6, …) refer to the product spec.
@@ -62,7 +62,7 @@ pelipack/
 │   ├── archive/                  # Archive screen
 │   └── settings/                 # Settings screen: export and import (§6.6), app version
 ├── baselineprofile/              # planned
-└── .github/workflows/          # ci.yml (checks and device tests), release.yml (signed APKs)
+└── .github/workflows/          # ci.yml (checks and device tests), release.yml (signed bundle to Google Play)
 ```
 
 ### 2.1 Dependency rules
@@ -423,17 +423,18 @@ class UndoHistory(private val capacity: Int = 50) {
 
 - **Convention plugins** (`build-logic/convention`): `pelipack.android.application`, `.android.library`, `.android.library.compose`, `.android.feature` (applies library + compose + hilt + common feature deps), `.android.room`, `.hilt`, `.jvm.library`. Module build files should be a few lines each.
 - **App ID and packages:** `com.revolutiontech.pelipack` (debug builds add `.debug`); Kotlin packages and `namespace`s are `com.revolutiontech.pelipack.<module path>`, such as `com.revolutiontech.pelipack.core.data.transfer`. Until 0.6.0 the app ID was `com.packinglist`; 0.7.0 is a new app, and users move their data with Export and Import (ADR-0009). The app ID MUST NOT change again: Android treats a new app ID as a different app, with none of the user's data. Names that mean the app are Pelipack (`PelipackApplication`, `PelipackApp`, `PelipackTheme`, `PelipackDatabase` in `pelipack.db`); domain names stay (`PackingList`, `PackingListRepository`, the `packing_list` table), because a packing list is what users make in Pelipack.
-- **Build types:** `debug` (applicationIdSuffix `.debug`) and `release` (R8 full mode, shrinkResources; baseline profile once the module exists). Release signing reads the key from a gitignored `keystore.properties` at the repository root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) or from the environment variables `PELIPACK_KEYSTORE`, `PELIPACK_KEYSTORE_PASSWORD`, `PELIPACK_KEY_ALIAS` and `PELIPACK_KEY_PASSWORD`; **never** from committed files. Without them the release APK is unsigned. Every release MUST be signed with the same key: Android refuses an update signed with another key, and the only way out is to uninstall, which deletes the user's data. The release key's certificate SHA-256 is `68832b227d420b6f91256e6feeaa1e198d2fd20686de26d110231adcf080cafa` (ADR-0010); check an APK with `apksigner verify --print-certs`.
+- **Build types:** `debug` (applicationIdSuffix `.debug`) and `release` (R8 full mode, shrinkResources; baseline profile once the module exists). Release signing reads the key from a gitignored `keystore.properties` at the repository root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) or from the environment variables `PELIPACK_KEYSTORE`, `PELIPACK_KEYSTORE_PASSWORD`, `PELIPACK_KEY_ALIAS` and `PELIPACK_KEY_PASSWORD`; **never** from committed files. Without them the release build is unsigned. That key is the *upload key*: Google Play re-signs what users get with its own app signing key (ADR-0011). The upload key's certificate SHA-256 is `ece81e35a03f318e885869b9ed111b6b68ef9dfe1ce20b2c7c2f2af801ebbbd7`; check a bundle with `keytool -printcert -jarfile app-release.aab`. The upload key can be reset in Play Console. The app signing key can not change.
 - **Versioning:** `versionName` is semantic (`1.2.0`); `versionCode` increases with every release and never goes down. Keep `CHANGELOG.md` up to date.
 - **CI** (`.github/workflows/ci.yml`, on every PR and push to `main`):
   1. `./gradlew ktlintCheck detekt`
   2. `./gradlew lint` (warnings as errors, with a baseline only if strictly needed)
   3. `./gradlew test` (unit + Robolectric)
   4. `./gradlew verifyRoborazziDebug` (screenshot tests)
-  5. `./gradlew assembleRelease` (builds with R8 to catch keep-rule problems)
+  5. `./gradlew assembleRelease bundleRelease` (builds with R8 to catch keep-rule problems), then `bundletool validate` on the unsigned bundle
   6. In a parallel `device-tests` job: the end-to-end tests on phone-sized (`pixel_6`) emulators at API 26 (minSdk) and API 35 (`./gradlew :app:connectedDebugAndroidTest`). The screen size matches the Robolectric runs (411x891 dp), so the two runs see the same layout.
   7. Planned: baseline profile generation (nightly).
-- **Releases** (`.github/workflows/release.yml`): pushing a tag `vX.Y.Z` (or running the workflow for an existing tag) builds the signed release APK from that tag, then attaches it as `pelipack-X.Y.Z.apk` to the tag's GitHub Release. If the release doesn't exist yet, the workflow creates it, with that version's `CHANGELOG.md` section as its notes. The key comes from repository secrets (README, "Release builds"). The workflow refuses an APK whose tag and `versionName` differ, whose app ID isn't `com.revolutiontech.pelipack`, or that isn't signed with the release certificate (`CERT_SHA256` in the workflow, ADR-0010). Releases with APKs start at 0.7.0: older versions are tags only, because their app ID can't update to Pelipack (ADR-0009).
+- **Releases** (`.github/workflows/release.yml`): pushing a tag `vX.Y.Z` (or running the workflow for an existing tag) builds the signed release bundle (`bundleRelease`) from that tag. The workflow refuses a bundle that `bundletool validate` rejects, whose manifest differs from the app ID, `versionName` or `versionCode`, or that is not signed with the upload certificate (`UPLOAD_CERT_SHA256`, ADR-0011). It creates the tag's GitHub Release with that version's `CHANGELOG.md` section as its notes, and attaches no file. It then uploads the bundle to Play's internal testing track with `.github/scripts/play-upload.sh`, with the CHANGELOG section as plain-text release notes (Play allows 500 characters; the workflow fails if they are longer). CI authenticates to Google with Workload Identity Federation (secrets `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT`), so it stores no Google key. The optional repository variable `PLAY_RELEASE_STATUS` is `draft` while the Play app is still a draft. The upload key comes from repository secrets (README, "Release builds"). The first bundle (0.8.0) is uploaded by hand in Play Console. Versions before 0.8.0 are tags with GitHub Releases that carry no APKs.
+- **Google Play:** each release goes to the internal track automatically. The maintainer promotes it by hand in Play Console: internal → closed test (a personal account needs 12 testers opted in for 14 consecutive days) → production. The listing text and form answers are in `docs/play/`, the listing assets in `design/play/`. The privacy policy is at https://revolutiontech.ca/pelipack/privacy/, built from `site/` by `.github/workflows/pages.yml`.
 - Gradle configuration cache and build cache are enabled.
 
 ---
@@ -467,7 +468,7 @@ Rules:
 | M3 | Templates | Templates screen + reorder, template editor (reusing the editor), seeding. |
 | M4 | New list flow | Picker sheet, `CreateListFromTemplatesUseCase`, save as template. |
 | M5 | Archive | Archive screen, read-only editor mode, unarchive, duplicate. |
-| M6 | Polish & release | Accessibility pass, screenshots, baseline profile, Play listing, 1.0.0. |
+| M6 | Polish & release | Accessibility pass, screenshots, baseline profile, Play listing, 1.0.0. 0.8.0 is the first Play test build. |
 
 ---
 
@@ -486,3 +487,4 @@ Record significant decisions in `docs/adr/` using the short Nygard format
 - ADR-0008: A versioned export file format, separate from the database schema.
 - ADR-0009: Move to the `com.revolutiontech.pelipack` app ID (supersedes the earlier rule that the app ID never changes).
 - ADR-0010: Sign releases with a proper release key, which must never change.
+- ADR-0011: Publish on Google Play with Play App Signing (Google-generated app signing key, separate upload key).

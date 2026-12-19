@@ -1,5 +1,7 @@
 # ADR-0010: Sign releases with a proper release key
 
+Status: Superseded by [ADR-0011](0011-play-app-signing.md) for releases from 0.8.0.
+
 ## Context
 
 The 0.7.0 and 0.7.1 test builds were signed with an Android debug keystore (alias
