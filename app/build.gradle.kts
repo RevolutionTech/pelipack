@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.pelipack.android.application)
     alias(libs.plugins.pelipack.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -86,6 +87,8 @@ dependencies {
     testImplementation(libs.hilt.android.testing)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.test.espresso.intents)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
     kspTest(libs.hilt.compiler)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))

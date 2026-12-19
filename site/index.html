@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Pelipack</title>
+<meta name="description" content="Pelipack is an offline Android app for packing lists. No account, no ads, no tracking.">
+<style>
+:root{--navy:#142840;--coral:#FC6B5A;--cream:#F8F4EB;--bg:var(--cream);--fg:var(--navy);--muted:#4a5a6e;--rule:#d9d2c2;--link:#142840}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1c2e;--fg:#F8F4EB;--muted:#b9c2cc;--rule:#2b3d54;--link:#F8F4EB}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:42rem;margin:0 auto;padding:1.5rem 1.25rem 3rem}
+h1{font-size:2rem;line-height:1.2;margin:1.5rem 0 .5rem}
+h2{font-size:1.3rem;margin:2rem 0 .5rem;padding-top:1rem;border-top:3px solid var(--coral)}
+a{color:var(--link);text-decoration:underline;text-underline-offset:.15em}
+a:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.muted{color:var(--muted)}
+.logo{display:block;width:8rem;height:auto;margin:1rem 0}
+.dark{display:none}
+@media (prefers-color-scheme:dark){.light{display:none}.dark{display:block}}
+ul{padding-left:1.25rem}
+li{margin:.35rem 0}
+footer{margin-top:3rem;color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<img class="logo light" src="logo-light.svg" alt="">
+<img class="logo dark" src="logo-dark.svg" alt="">
+<h1>Pelipack</h1>
+<p>Pelipack is an Android app for packing lists. It works offline. It has no account, no ads and no tracking.</p>
+<ul>
+<li><a href="privacy/">Privacy policy</a></li>
+<li><a href="https://github.com/RevolutionTech/pelipack">Source code and issues on GitHub</a></li>
+</ul>
+</main>
+</body>
+</html>
