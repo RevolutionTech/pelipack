@@ -46,8 +46,8 @@ who stay opted in for 14 consecutive days before a personal account can apply fo
   affected. The release workflow checks `UPLOAD_CERT_SHA256` and must change with the new key.
 - Only Google holds the app signing key. Nobody can sign an update for the installed app
   outside Play.
-- The Play app signing certificates are known only after the first upload. They are recorded in
-  the README then.
+- Google created the Play app signing certificates, so they were known only after the app was set
+  up in Play Console. The README records them.
 - Play registers the app for Android developer verification automatically.
 - There is no sideload channel any more. Testers need Play, through the testing tracks.
 - The first upload is manual. Later uploads need the repository secrets and the Play service

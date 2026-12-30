@@ -61,8 +61,11 @@ comes from us, and it can be reset in Play Console (ADR-0011). The upload key's 
 keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab
 ```
 
-The Play app signing certificates are known only after the first upload. Record their SHA-256 here
-then: TBD.
+Google holds the app signing key. Play Console shows two certificates for it, with these SHA-256
+values:
+
+- Classical: `69235836e1a929e95790fcdd4e7851c329743853bcc6e1a8c17576fe505dd50a`
+- Post-quantum: `08007bf1e49f896cd0a5842f9aa77c5a176d23eac31e06a16633e328d01cfdb2`
 
 ### Publishing a release
 
