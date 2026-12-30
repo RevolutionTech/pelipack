@@ -50,10 +50,10 @@ class StoreScreenshotsTest : EndToEndTest() {
         robot.toggle("Toothpaste")
         robot.eventuallyQuantities("Socks" to 3, "Underwear" to 3, "T-shirts" to 3, "Light jacket" to null)
 
-        // Reopen the list so that no item has focus, then expand the checked section.
+        // Reopen the list so that no item has focus. The checked section is open by default.
         robot.back()
         robot.openCard("Lisbon long weekend")
-        robot.tapButton("3 checked items")
+        robot.waitForText("3 checked items")
         robot.waitForText("Toothbrush")
         capture("02-editor")
 

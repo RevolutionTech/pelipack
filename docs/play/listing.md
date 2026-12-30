@@ -27,7 +27,7 @@ Offline packing lists from reusable templates. No account, no ads, no tracking.
 
 ## Full description
 
-Limit 4000. Count: 1838. Play allows only basic formatting in this field, so the text uses plain lines and "•" bullets.
+Limit 4000. Count: 1809. Play allows only basic formatting in this field, so the text uses plain lines and "•" bullets.
 
 ```
 Pelipack is a packing list app that works offline. Write a list, check items off as you pack, and reuse what you wrote for the next trip.
@@ -36,7 +36,7 @@ START A TRIP IN A FEW TAPS
 Keep reusable templates, such as Essentials, Toiletries, Beach or Ski trip. Pick one or more templates when you start a new list, and Pelipack combines them. Items that appear in several templates are added only once.
 
 A CHECKLIST THAT FEELS FAMILIAR
-The editor works like a Google Keep checklist. Tap to type, press Enter for a new item, drag to reorder, and check items off. Checked items move to their own section below, and go back to their place when you uncheck them.
+Editing is quick. Tap to type, press Enter for a new item, drag to reorder, and check items off. Checked items move to their own section below, and go back to their place when you uncheck them.
 
 QUANTITIES THAT FOLLOW YOUR TRIP
 Add trip dates when you create a list. In a template, an item can have "1 per day, up to 7". Pelipack works out how many socks you need for a three-day trip. You can set a quantity on any item yourself, and change the trip dates later.

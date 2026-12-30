@@ -61,8 +61,11 @@ comes from us, and it can be reset in Play Console (ADR-0011). The upload key's 
 keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab
 ```
 
-The Play app signing certificates are known only after the first upload. Record their SHA-256 here
-then: TBD.
+Google holds the app signing key. Play Console shows two certificates for it, with these SHA-256
+values:
+
+- Classical: `69235836e1a929e95790fcdd4e7851c329743853bcc6e1a8c17576fe505dd50a`
+- Post-quantum: `08007bf1e49f896cd0a5842f9aa77c5a176d23eac31e06a16633e328d01cfdb2`
 
 ### Publishing a release
 
@@ -75,7 +78,7 @@ git tag -a v1.2.3 -m "Pelipack 1.2.3"   # must match versionName
 git push origin v1.2.3
 ```
 
-Then promote the release by hand in Play Console: internal → closed test → production. The Play
+Then promote the release by hand in Play Console: internal → production. The Play
 release notes are the version's CHANGELOG section, and must fit 500 characters.
 
 The first bundle (0.8.0) is uploaded by hand in Play Console, because the Play Developer API accepts

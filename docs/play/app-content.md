@@ -91,39 +91,3 @@ Play changes its forms often. If a question differs, answer from the facts, not 
 | Contact email | The maintainer fills this in. **Play shows it publicly.** Use an address made for this app if you do not want your main one visible. |
 | Website | `https://revolutiontech.ca/pelipack/` |
 | Phone | Leave empty (optional) |
-
-## Closed test plan
-
-A personal developer account needs a closed test with at least 12 testers, opted in for 14 days in a row, before it can apply for production access.
-
-1. Make a Google Group or an email list for the testers. Add at least 12 people, and a few more as a margin, because testers who leave reset the count.
-2. In Play Console, "Testing" → "Closed testing", make a track, add the list as testers, and upload the first Android App Bundle (version 0.8.0).
-3. Share the opt-in link with the testers. Each tester must open the link, accept, and install the app from Play.
-4. Keep the testers opted in for 14 days. Ask them to open the app now and then. Do not publish a new track in the meantime unless needed.
-5. Collect feedback as GitHub issues: `https://github.com/RevolutionTech/pelipack/issues`. Fix what testers find and upload new builds to the same track.
-
-## Apply for production
-
-After 14 days, Play Console asks three groups of questions. These outlines are for the maintainer to fill in with real numbers and words.
-
-### About the closed test
-
-- How many testers took part, and for how many days?
-- How did you find the testers? (Example: friends, family and colleagues; shared the opt-in link.)
-- How engaged were they? (Example: how many opened the app on several days; what share gave feedback.)
-- What feedback did you get, and how many issues did testers report?
-- What did you change after the feedback? (Name two or three real changes and the builds that contain them.)
-
-### About the app
-
-- What does the app do, and who is it for? (Packing lists with reusable templates, for people who travel.)
-- What value does it give users? (Quick lists from templates, quantities from trip dates, fully offline.)
-- How many installs do you expect in the first year? Give a modest, honest estimate.
-- How do you plan to attract users? (Example: the store listing, friends, travel forums.) Do not promise paid promotion if you will not do it.
-
-### Production readiness
-
-- Did you fix the issues found in the test? List what is fixed and what stays open.
-- Is the store listing, content rating, data safety form and privacy policy complete?
-- Does the production build use the same signing and the same data format as the tested build? (Name the version.)
-- What is your plan after launch? (Example: watch GitHub issues, release fixes as tagged versions.)

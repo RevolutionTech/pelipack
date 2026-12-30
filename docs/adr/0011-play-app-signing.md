@@ -14,8 +14,9 @@ The release key of ADR-0010 has only one install: the maintainer's phone. The ma
 only user, and Export and Import (ADR-0008) moves the data to a new install. So a new signing key
 costs almost nothing now.
 
-The developer account is a personal account. Play requires a closed test with at least 12 testers
-who stay opted in for 14 consecutive days before a personal account can apply for production.
+The developer account is a personal account. Play requires a closed test (12 testers for 14
+consecutive days) only for personal accounts created after 13 November 2023. This account is older,
+and Play Console shows no such requirement for the app.
 
 ## Decision
 
@@ -31,8 +32,7 @@ who stay opted in for 14 consecutive days before a personal account can apply fo
 - Pushing a tag `vX.Y.Z` builds the signed bundle and uploads it to Play's internal testing
   track. The workflow authenticates to Google with Workload Identity Federation, so no Google key
   is stored in GitHub.
-- The maintainer promotes a release to closed testing and then to production by hand in Play
-  Console.
+- The maintainer promotes a release to production by hand in Play Console.
 - The first bundle (0.8.0) is uploaded by hand, because the Play Developer API accepts uploads
   only after one upload was made through Play Console.
 
@@ -46,8 +46,8 @@ who stay opted in for 14 consecutive days before a personal account can apply fo
   affected. The release workflow checks `UPLOAD_CERT_SHA256` and must change with the new key.
 - Only Google holds the app signing key. Nobody can sign an update for the installed app
   outside Play.
-- The Play app signing certificates are known only after the first upload. They are recorded in
-  the README then.
+- Google created the Play app signing certificates, so they were known only after the app was set
+  up in Play Console. The README records them.
 - Play registers the app for Android developer verification automatically.
 - There is no sideload channel any more. Testers need Play, through the testing tracks.
 - The first upload is manual. Later uploads need the repository secrets and the Play service
