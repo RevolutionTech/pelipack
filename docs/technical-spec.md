@@ -1,6 +1,6 @@
 # Pelipack — Technical Specification
 
-Status: Draft v1 · Last updated: 2026-12-18
+Status: Draft v1 · Last updated: 2026-12-29
 
 This document covers how the app in [product-spec.md](product-spec.md) is
 built. Requirement IDs (E-3, N-6, …) refer to the product spec.
@@ -434,7 +434,7 @@ class UndoHistory(private val capacity: Int = 50) {
   6. In a parallel `device-tests` job: the end-to-end tests on phone-sized (`pixel_6`) emulators at API 26 (minSdk) and API 35 (`./gradlew :app:connectedDebugAndroidTest`). The screen size matches the Robolectric runs (411x891 dp), so the two runs see the same layout.
   7. Planned: baseline profile generation (nightly).
 - **Releases** (`.github/workflows/release.yml`): pushing a tag `vX.Y.Z` (or running the workflow for an existing tag) builds the signed release bundle (`bundleRelease`) from that tag. The workflow refuses a bundle that `bundletool validate` rejects, whose manifest differs from the app ID, `versionName` or `versionCode`, or that is not signed with the upload certificate (`UPLOAD_CERT_SHA256`, ADR-0011). It creates the tag's GitHub Release with that version's `CHANGELOG.md` section as its notes, and attaches no file. It then uploads the bundle to Play's internal testing track with `.github/scripts/play-upload.sh`, with the CHANGELOG section as plain-text release notes (Play allows 500 characters; the workflow fails if they are longer). CI authenticates to Google with Workload Identity Federation (secrets `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT`), so it stores no Google key. The optional repository variable `PLAY_RELEASE_STATUS` is `draft` while the Play app is still a draft. The upload key comes from repository secrets (README, "Release builds"). The first bundle (0.8.0) is uploaded by hand in Play Console. Versions before 0.8.0 are tags with GitHub Releases that carry no APKs.
-- **Google Play:** each release goes to the internal track automatically. The maintainer promotes it by hand in Play Console: internal → closed test (a personal account needs 12 testers opted in for 14 consecutive days) → production. The listing text and form answers are in `docs/play/`, the listing assets in `design/play/`. The privacy policy is at https://revolutiontech.ca/pelipack/privacy/, built from `site/` by `.github/workflows/pages.yml`.
+- **Google Play:** each release goes to the internal track automatically. The maintainer promotes it by hand in Play Console: internal → production. The account predates Play's closed-test rule for new personal accounts, so a closed test is optional. The listing text and form answers are in `docs/play/`, the listing assets in `design/play/`. The privacy policy is at https://revolutiontech.ca/pelipack/privacy/, built from `site/` by `.github/workflows/pages.yml`.
 - Gradle configuration cache and build cache are enabled.
 
 ---

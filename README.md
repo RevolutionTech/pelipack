@@ -78,7 +78,7 @@ git tag -a v1.2.3 -m "Pelipack 1.2.3"   # must match versionName
 git push origin v1.2.3
 ```
 
-Then promote the release by hand in Play Console: internal → closed test → production. The Play
+Then promote the release by hand in Play Console: internal → production. The Play
 release notes are the version's CHANGELOG section, and must fit 500 characters.
 
 The first bundle (0.8.0) is uploaded by hand in Play Console, because the Play Developer API accepts
