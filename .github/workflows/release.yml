@@ -2,7 +2,7 @@ name: Release
 
 # For a version tag (v1.2.3): builds the signed app bundle, creates the tag's GitHub Release with the
 # CHANGELOG notes (no files attached), and uploads the bundle to the internal testing track of Google
-# Play. Promotion to closed testing or production is manual, in Play Console (ADR-0011).
+# Play. Promotion to production is manual, in Play Console (ADR-0011).
 #
 # - Pushing a tag runs it, if the tagged commit has this file.
 # - "Run workflow" (workflow_dispatch) runs it for an existing tag.

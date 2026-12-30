@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-29
+
+### Added
+- The first public release of Pelipack on Google Play: packing lists from reusable templates, fully offline, with no account, no ads and no tracking.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
